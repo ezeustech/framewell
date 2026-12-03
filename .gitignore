@@ -8,6 +8,8 @@ installation.json
 test-results/*/
 test-results/*.json
 test-results/*.txt
+test-results/*.out
+test-results/*.err
 *.before-*.exe
 GamingMode.build*.exe
 vendor/optimizer/source/

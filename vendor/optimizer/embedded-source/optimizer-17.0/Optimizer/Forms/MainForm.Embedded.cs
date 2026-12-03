@@ -11,6 +11,7 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     public sealed partial class MainForm {
+        private readonly System.Collections.Generic.HashSet<ToggleCard> _stateRefreshCards=new System.Collections.Generic.HashSet<ToggleCard>();
         private bool _embeddedHardwareLoaded;
         private bool _embeddedCleanerLoaded;
         private bool _embeddedDisposed;
@@ -60,11 +61,75 @@ namespace Optimizer {
             foreach (TabPage page in tabCollection.TabPages) {
                 page.AutoScroll = true;
                 // Keep each section's scrollbar usable while its system-changing controls are gated.
-                if (!enableActions) foreach (Control child in page.Controls) child.Enabled = false;
+                if (!enableActions) {
+                    foreach (Control child in page.Controls) DisableEmbeddedTree(child);
+                    if(page==universalTab || page==windows10Tab || page==advancedTab) {
+                        foreach(var field in GetType().GetFields(System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)) {
+                            var card=field.GetValue(this) as ToggleCard;if(card==null)continue;
+                            Control ancestor=card;while(ancestor!=null && ancestor!=page)ancestor=ancestor.Parent;
+                            if(ancestor!=page)continue;
+                            ancestor=card;while(ancestor!=page){ancestor.Enabled=true;ancestor=ancestor.Parent;}
+                            card.SetReadOnly();
+                        }
+                    }
+                }
             }
             ResumeLayout(true);
             _embeddedConfigured = true;
+            RefreshEmbeddedStates();
             Visible = true;
+        }
+
+        static bool? ReadSetting(string path,string name,int expected) {
+            object value=Microsoft.Win32.Registry.GetValue(path,name,null);
+            return value==null?(bool?)null:Convert.ToInt32(value)==expected;
+        }
+        static bool? ReadStopped(string service,int start) {
+            object value=Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\"+service,"Start",null);
+            if(value==null)return null;
+            using(var controller=new System.ServiceProcess.ServiceController(service))
+                return (Convert.ToInt32(value)==start || (start==3 && Convert.ToInt32(value)==4)) && controller.Status==System.ServiceProcess.ServiceControllerStatus.Stopped;
+        }
+        // Pure aggregation shared with tests; missing evidence must never mean disabled.
+        public static string ClassifyDetectedState(bool?[] values) {
+            if(values==null || values.Length==0)return "Not verified";
+            if(values.All(v=>v==true))return "Applied";
+            if(values.Any(v=>v==true))return "Partial";
+            if(values.Any(v=>!v.HasValue))return "Not verified";
+            return "Not applied";
+        }
+        internal void RefreshEmbeddedStates() {
+            const string lm=@"HKEY_LOCAL_MACHINE\";
+            const string cu=@"HKEY_CURRENT_USER\";
+            var probes=new System.Collections.Generic.Dictionary<string,Func<bool?[]>> {
+                {"printSw",()=>new[]{ReadStopped("Spooler",3)}},
+                {"faxSw",()=>new[]{ReadStopped("Fax",4)}},
+                {"winSearchSw",()=>new[]{ReadStopped("WSearch",4)}},
+                {"mediaSharingSw",()=>new[]{ReadStopped("WMPNetworkSvc",4)}},
+                {"compatSw",()=>new[]{ReadStopped("PcaSvc",4)}},
+                {"longPathsSw",()=>new[]{ReadSetting(lm+@"SYSTEM\CurrentControlSet\Control\FileSystem","LongPathsEnabled",1)}},
+                {"hibernateSw",()=>new[]{ReadSetting(lm+@"SYSTEM\CurrentControlSet\Control\Power","HibernateEnabled",0)}},
+                {"networkSw",()=>new[]{ReadSetting(lm+@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile","NetworkThrottlingIndex",-1),ReadSetting(lm+@"SOFTWARE\Policies\Microsoft\Windows\Psched","NonBestEffortLimit",0)}},
+                {"superfetchSw",()=>new[]{ReadStopped("SysMain",4),ReadSetting(lm+@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters","EnableSuperfetch",0),ReadSetting(lm+@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters","EnablePrefetcher",0),ReadSetting(lm+@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters","SfTracingState",1)}},
+                {"gameBarSw",()=>new[]{ReadSetting(cu+@"Software\Microsoft\Windows\CurrentVersion\GameDVR","AppCaptureEnabled",0),ReadSetting(cu+@"Software\Microsoft\Windows\CurrentVersion\GameDVR","AudioCaptureEnabled",0),ReadSetting(cu+@"Software\Microsoft\Windows\CurrentVersion\GameDVR","CursorCaptureEnabled",0),ReadSetting(cu+@"Software\Microsoft\GameBar","UseNexusForGameBarEnabled",0),ReadSetting(cu+@"Software\Microsoft\GameBar","ShowStartupPanel",0),ReadSetting(cu+@"System\GameConfigStore","GameDVR_Enabled",0),ReadSetting(lm+@"Software\Policies\Microsoft\Windows\GameDVR","AllowGameDVR",0)}}
+            };
+            foreach(var field in GetType().GetFields(System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)) {
+                var card=field.GetValue(this) as ToggleCard;if(card==null)continue;
+                // Preferences are app-owned; only system-tweak pages need live detection.
+                Control parent=card;while(parent!=null && !(parent is TabPage))parent=parent.Parent;
+                if(parent!=universalTab && parent!=windows10Tab && parent!=advancedTab)continue;
+                string status="Not verified";bool? applied=null;
+                try {Func<bool?[]> probe;if(probes.TryGetValue(field.Name,out probe)) {
+                    status=ClassifyDetectedState(probe());
+                    if(status=="Applied")applied=true;else if(status=="Not applied")applied=false;
+                }} catch(Exception) {status="Not verified";}
+                card.SetDetectedState(applied,status);
+                if(_stateRefreshCards.Add(card))card.ToggleClicked+=(sender,args)=>{if(IsHandleCreated && !IsDisposed)BeginInvoke(new Action(()=>{if(!IsDisposed)RefreshEmbeddedStates();}));};
+                _tips.SetToolTip(card,status+". Applied means the checked settings match this tweak. Partial means only some match. Not verified means the switch is only a saved selection, not proof of Windows state. Editing requires administrator tools.");
+            }
+        }
+        static void DisableEmbeddedTree(Control control) {
+            control.Enabled=false;foreach(Control child in control.Controls)DisableEmbeddedTree(child);
         }
         internal EmbeddedSection[] EmbeddedSections() {
             return tabCollection.TabPages.Cast<TabPage>().Select(p => new EmbeddedSection(p.Name, p.Text)).ToArray();
@@ -73,6 +138,7 @@ namespace Optimizer {
             TabPage page = tabCollection.TabPages.Cast<TabPage>().FirstOrDefault(p => string.Equals(p.Name, id, StringComparison.OrdinalIgnoreCase));
             if (page == null) throw new ArgumentException("This Windows-tools section is unavailable on this Windows version: " + id, "id");
             tabCollection.SelectedTab = page;
+            RefreshEmbeddedStates();
             if (page == modernAppsTab && !_embeddedModernLoaded) { _embeddedModernLoaded = true; GetModernApps(!chkOnlyRemovable.Checked); }
             if (page == indiciumTab && !_embeddedHardwareLoaded) { _embeddedHardwareLoaded = true; LoadHardwareSpecsAsync(); }
             if (page == cleanerTab && !_embeddedCleanerLoaded) { _embeddedCleanerLoaded = true; GetFootprint(); }

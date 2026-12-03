@@ -11,6 +11,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -23,6 +24,7 @@ namespace Framewell {
  }
  public static class Updates {
   public const string Repository = "ezeustech/framewell";
+  const long MaximumPackageBytes = 256L * 1024 * 1024;
   static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
   public static Version ParseVersion(string value) {
    var match=Regex.Match(value??"", @"^v?(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$");
@@ -41,6 +43,17 @@ namespace Framewell {
   public static string Hash(string file) { using(var input=File.OpenRead(file)) using(var hash=SHA256.Create()) return BitConverter.ToString(hash.ComputeHash(input)).Replace("-","").ToLowerInvariant(); }
   public static void VerifyHash(string file,string expected) {
    if(!Regex.IsMatch(expected??"", "^[0-9a-fA-F]{64}$")||!String.Equals(Hash(file),expected,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Update checksum did not match.");
+  }
+  public static async Task CopyBoundedAsync(Stream input,Stream output,long limit,CancellationToken cancellationToken) {
+   if(limit<=0)throw new ArgumentOutOfRangeException("limit");
+   var buffer=new byte[65536];long copied=0;
+   while(true) {
+    cancellationToken.ThrowIfCancellationRequested();
+    int count=await input.ReadAsync(buffer,0,buffer.Length,cancellationToken).ConfigureAwait(false);
+    if(count==0)return;
+    if(copied>limit-count)throw new InvalidDataException("Update download is too large.");
+    await output.WriteAsync(buffer,0,count,cancellationToken).ConfigureAwait(false);copied+=count;
+   }
   }
   public static void ExtractPackage(string archive,string destination) {
    using(var zip=ZipFile.OpenRead(archive)) {
@@ -86,7 +99,7 @@ namespace Framewell {
        var assets=((IEnumerable)release["assets"]).Cast<Dictionary<string,object>>().ToArray();
        var asset=assets.SingleOrDefault(x=>(string)x["name"]==expectedName);
        if(asset==null) throw new InvalidDataException("The Windows release package is missing.");
-       if(Convert.ToInt64(asset["size"])>256L*1024*1024) throw new InvalidDataException("Update download is too large.");
+       if(Convert.ToInt64(asset["size"])>MaximumPackageBytes) throw new InvalidDataException("Update download is too large.");
        string url=(string)asset["browser_download_url"];CheckUrl(url,tag);
        string digest=asset.ContainsKey("digest")?asset["digest"] as string:null;
        if(digest!=null&&digest.StartsWith("sha256:"))digest=digest.Substring(7);else {
@@ -98,7 +111,15 @@ namespace Framewell {
        }
        string work=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Framewell","Updates",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
        string archive=Path.Combine(work,"package.zip");job.Status="Downloading Framewell "+version+"...";
-       using(var data=await client.GetStreamAsync(url).ConfigureAwait(false))using(var output=File.Create(archive))await data.CopyToAsync(output).ConfigureAwait(false);
+       // Enforce the limit on the actual body, including chunked responses, and
+       // keep a deadline active after response headers have arrived.
+       using(var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5)))
+       using(var packageResponse=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,deadline.Token).ConfigureAwait(false)) {
+        packageResponse.EnsureSuccessStatusCode();
+        if(packageResponse.Content.Headers.ContentLength>MaximumPackageBytes)throw new InvalidDataException("Update download is too large.");
+        using(var data=await packageResponse.Content.ReadAsStreamAsync().ConfigureAwait(false))
+        using(var output=File.Create(archive))await CopyBoundedAsync(data,output,MaximumPackageBytes,deadline.Token).ConfigureAwait(false);
+       }
        VerifyHash(archive,digest);job.Status="Verifying update package...";
        string stage=Path.Combine(work,"package");ExtractPackage(archive,stage);
        ValidateManifest(stage,version.ToString());

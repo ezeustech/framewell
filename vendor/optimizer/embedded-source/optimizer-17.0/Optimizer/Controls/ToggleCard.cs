@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -10,7 +10,16 @@ namespace Optimizer {
     public sealed partial class ToggleCard : UserControl, IThemeable {
         public event EventHandler ToggleClicked;
 
+        internal void SetReadOnly() { Panel.Enabled=true;Label.Enabled=true;Toggle.Enabled=false; }
         bool _hover;
+        bool _readingState;
+        string _originalLabel;
+        public string DetectedStatus {get;private set;}
+        public void SetDetectedState(bool? value,string status) {
+            if(_originalLabel==null)_originalLabel=LabelText;
+            _readingState=true;try {if(value.HasValue)ToggleChecked=value.Value;}finally{_readingState=false;}
+            DetectedStatus=status;LabelText=_originalLabel+" — "+status;
+        }
 
         public ToggleCard()
         {
@@ -117,7 +126,7 @@ namespace Optimizer {
 
         private void Toggle_CheckedChanged(object sender, EventArgs e)
         {
-            if (ToggleClicked != null) ToggleClicked(sender, e);
+            if (!_readingState && ToggleClicked != null) ToggleClicked(sender, e);
         }
 
         private void Label_MouseLeave(object sender, EventArgs e)

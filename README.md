@@ -5,21 +5,31 @@
 A configurable Windows dashboard for gaming sessions, app profiles, performance experiments, and system tools.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.2.0-087CFA?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.3.0-087CFA?style=flat-square)
 ![License](https://img.shields.io/badge/license-GPL--3.0-65B890?style=flat-square)
 ![Development](https://img.shields.io/badge/development-AI--assisted-9678D3?style=flat-square)
 
-**[Download for Windows](https://github.com/ezeustech/framewell/releases/download/v3.2.0/Framewell-3.2.0-win-x64.zip)** · [Get started](#get-started) · [Features](#features) · [Build](#build-from-source) · [AI transparency](AI_TRANSPARENCY.md) · [Technical guide](docs/ARCHITECTURE.md)
+**[Download for Windows](https://github.com/ezeustech/framewell/releases/download/v3.3.0/Framewell-3.3.0-win-x64.zip)** · [Get started](#get-started) · [Features](#features) · [Media Watch companion](https://github.com/ezeustech/media-watch) · [AI transparency](AI_TRANSPARENCY.md) · [Technical guide](docs/ARCHITECTURE.md)
 
 </div>
 
 Framewell brings session controls and Windows tools into one desktop app. Choose what closes while you play, restore supported apps afterward, tune individual games, and keep separate configurations for different tasks. The interface uses compact widgets, a restrained layout, and 33 selectable color palettes.
 
-**Version 3.2 adds background updates and smoother navigation.** System reads run separately from the interface, window controls are larger and positioned at the top right, and updates install after you close the app. Extract the ZIP and double-click `Framewell.exe` to start.
+**Version 3.3 adds a configurable workspace and clearer recovery.** Browse all 33 themes, choose your overview widgets, inspect background-check status, preview a gaming session, and review its recorded changes. The companion [Media Watch](https://github.com/ezeustech/media-watch) uses the same palettes and layout choices for media-server monitoring. Extract the ZIP and double-click `Framewell.exe` to start.
 
 **Optimizer runs directly inside the app.** Its Windows tools run in the same process, with embedded navigation and native dialogs. NVIDIA Control Panel remains available as an external vendor tool.
 
 This is an **unsigned, early-stage project**. It has been developed and tested on one Windows 11 PC with isolated regression tests; broad hardware and game compatibility has not been established. There are no promised FPS gains or universal “best settings.”
+
+## Your workspace
+
+Settings now includes searchable previews for all 33 themes, Comfortable/Compact spacing, and switches for six overview widgets. Layout choices are saved atomically in `state/workspace-preferences.json`, separately from gaming-session preferences. Saved configuration profiles can include these workspace choices.
+
+The Overview status card shows when the system snapshot was taken and whether background reads are running, succeeded, failed, or timed out. Recent activity keeps the latest 80 local entries. Diagnostic export includes cached readings, worker timings, and allowlisted layout settings; it omits command lines, credentials, executable paths, free-text activity, and recovery snapshots.
+
+Read-only work uses a reusable background runspace, has a default 60-second deadline, reports failures, and stops its polling timer when idle. Windows utility calls run without console windows, with redirected output and a 10-second timeout. Intentional launches of external tools remain available.
+
+The Media Watch companion card opens your chosen installation and reads its local health summary on demand. Neither app applies gaming tweaks or restarts your media services merely because you open a page. Each app remains usable on its own.
 
 ## Preview
 
@@ -55,7 +65,7 @@ The dashboard refreshes on demand. It installs no permanent background service. 
 
 ## Get started
 
-1. **[Download Framewell for Windows](https://github.com/ezeustech/framewell/releases/download/v3.2.0/Framewell-3.2.0-win-x64.zip).** Choose the `win-x64.zip` release asset.
+1. **[Download Framewell for Windows](https://github.com/ezeustech/framewell/releases/download/v3.3.0/Framewell-3.3.0-win-x64.zip).** Choose the `win-x64.zip` release asset.
 2. **Extract the entire ZIP** to a writable local folder, such as a folder in Documents. Use Windows **Extract All** rather than opening the EXE inside the ZIP.
 3. **Double-click `Framewell.exe`.** Keep the `app` folder beside it.
 

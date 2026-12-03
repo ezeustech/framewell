@@ -1,4 +1,4 @@
-// Original interop implementation. See SystemToolsReferences.txt for API contracts.
+﻿// Original interop implementation. See SystemToolsReferences.txt for API contracts.
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -26,6 +26,8 @@ public sealed class GamingMemoryRuntimeState {
     public bool MonitorRunning, TimerEnabled, NativeTimer;
     public double TimerMilliseconds, RequestedTimerMilliseconds, ObservedTimerMilliseconds;
     public long PurgeCount;
+    public int ResumeCount;
+    public string LastResumeUtc;
     public string LastMessage;
 }
 public static class GamingSystemNative {
@@ -58,10 +60,57 @@ public static class GamingSystemNative {
     static Timer monitor;
     static bool monitoring;
     static readonly GamingTimerRequest timerRequest = new GamingTimerRequest(new GamingNativeTimerApi());
+    [StructLayout(LayoutKind.Sequential)] struct PowerThrottle { public uint Version, ControlMask, StateMask; }
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool GetProcessInformation(IntPtr process, int kind, ref PowerThrottle state, uint size);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool SetProcessInformation(IntPtr process, int kind, ref PowerThrottle state, uint size);
+    static PowerThrottle savedThrottle;
+    static bool timerProtected;
+    static void ProtectTimer() {
+        if(timerProtected)return;
+        PowerThrottle state=new PowerThrottle {Version=1};
+        if(!GetProcessInformation(GetCurrentProcess(),4,ref state,12)){
+            int error=Marshal.GetLastWin32Error();
+            // Older supported Windows versions do not expose this optional policy.
+            if(error==87)return;
+            throw new Win32Exception(error,"Cannot read timer background policy.");
+        }
+        savedThrottle=state;
+        state.ControlMask|=4;state.StateMask&=~4U;
+        if(!SetProcessInformation(GetCurrentProcess(),4,ref state,12)){
+            int error=Marshal.GetLastWin32Error();if(error==87)return;
+            throw new Win32Exception(error,"Cannot keep timer requests active in the background.");
+        }
+        timerProtected=true;
+    }
+    static void RestoreTimerPolicy() {
+        if(!timerProtected)return;
+        PowerThrottle state=new PowerThrottle {Version=1};
+        Check(GetProcessInformation(GetCurrentProcess(),4,ref state,12));
+        state.ControlMask=(state.ControlMask & ~4U) | (savedThrottle.ControlMask & 4);
+        state.StateMask=(state.StateMask & ~4U) | (savedThrottle.StateMask & 4);
+        Check(SetProcessInformation(GetCurrentProcess(),4,ref state,12));timerProtected=false;
+    }
+    static int resumeCount;
+    static string lastResumeUtc;
     static long purgeCount;
     static string lastMessage = "Memory tools are off.";
-    static GamingSystemNative(){AppDomain.CurrentDomain.ProcessExit+=delegate(object sender,EventArgs args){try{StopAll();}catch{ }};}
+    static GamingSystemNative(){Microsoft.Win32.SystemEvents.PowerModeChanged+=OnPowerModeChanged;AppDomain.CurrentDomain.ProcessExit+=delegate(object sender,EventArgs args){try{StopAll();}catch{ }};}
 
+    [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
+    [DllImport("powrprof.dll")] static extern uint PowerReadFriendlyName(IntPtr root, ref Guid scheme, IntPtr subgroup, IntPtr setting, byte[] buffer, ref uint size);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr value);
+    public static string[] ReadPowerPlan() {
+        IntPtr pointer;uint error=PowerGetActiveScheme(IntPtr.Zero,out pointer);
+        if(error!=0)throw new Win32Exception((int)error);
+        try {
+            Guid id=(Guid)Marshal.PtrToStructure(pointer,typeof(Guid));uint size=0;
+            error=PowerReadFriendlyName(IntPtr.Zero,ref id,IntPtr.Zero,IntPtr.Zero,null,ref size);
+            if(error!=0)throw new Win32Exception((int)error);
+            byte[] data=new byte[size];error=PowerReadFriendlyName(IntPtr.Zero,ref id,IntPtr.Zero,IntPtr.Zero,data,ref size);
+            if(error!=0)throw new Win32Exception((int)error);
+            return new string[]{id.ToString(),Encoding.Unicode.GetString(data).TrimEnd('\0')};
+        } finally {LocalFree(pointer);}
+    }
     static void Check(bool ok) { if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error()); }
     static uint PriorityValue(string value) {
         switch(value) {
@@ -161,9 +210,28 @@ public static class GamingSystemNative {
             CloseHandle(token);
         }
     }
+    static void OnPowerModeChanged(object sender,Microsoft.Win32.PowerModeChangedEventArgs args) {
+        if(args.Mode==Microsoft.Win32.PowerModes.Resume)HandleResume();
+    }
+    // Also callable by the release harness; simulated resume is not physical sleep evidence.
+    public static void HandleResume() {
+        lock(Gate) {
+            resumeCount++;lastResumeUtc=DateTime.UtcNow.ToString("o");
+            if(!timerRequest.Active)return;
+            double requested=timerRequest.RequestedMilliseconds;
+            try {
+                timerRequest.Set(false,1);RestoreTimerPolicy();
+                SetTimer(true,requested);
+                lastMessage="Timer request re-established after resume. Keep Framewell open or minimized.";
+            } catch(Exception error) {lastMessage="Timer resume needs attention: "+error.Message;}
+        }
+    }
     public static void SetTimer(bool enabled,double milliseconds) {
         lock(Gate){
-            timerRequest.Set(enabled,milliseconds);
+            try {
+                if(enabled)ProtectTimer();
+                timerRequest.Set(enabled,milliseconds);
+            } finally { if(!timerRequest.Active)RestoreTimerPolicy(); }
             lastMessage=enabled?(timerRequest.Native?"Experimental native timer request active. Windows timer readback does not prove a game uses that resolution.":"Documented timer request active for this app; it does not force another game's timing."):"This app's timer request was released.";
         }
     }
@@ -180,8 +248,8 @@ public static class GamingSystemNative {
         return memory!=null && memory.StandbyAvailable && memory.StandbyMB>=standbyMB && memory.AvailableMB<=availableMB;
     }
     public static void StopMonitor() {lock(Gate){monitoring=false;if(monitor!=null){monitor.Dispose();monitor=null;}}}
-    public static GamingMemoryRuntimeState Runtime() {lock(Gate){return new GamingMemoryRuntimeState{MonitorRunning=monitoring,TimerEnabled=timerRequest.Active,NativeTimer=timerRequest.Native,TimerMilliseconds=timerRequest.EffectiveMilliseconds,RequestedTimerMilliseconds=timerRequest.RequestedMilliseconds,ObservedTimerMilliseconds=timerRequest.ObservedMilliseconds,PurgeCount=purgeCount,LastMessage=lastMessage};}}
-    public static void StopAll() {StopMonitor();lock(Gate){timerRequest.Set(false,1);lastMessage="Memory tools stopped.";}}
+    public static GamingMemoryRuntimeState Runtime() {lock(Gate){return new GamingMemoryRuntimeState{MonitorRunning=monitoring,TimerEnabled=timerRequest.Active,NativeTimer=timerRequest.Native,TimerMilliseconds=timerRequest.EffectiveMilliseconds,RequestedTimerMilliseconds=timerRequest.RequestedMilliseconds,ObservedTimerMilliseconds=timerRequest.ReadObservation(),ResumeCount=resumeCount,LastResumeUtc=lastResumeUtc,PurgeCount=purgeCount,LastMessage=lastMessage};}}
+    public static void StopAll() {StopMonitor();lock(Gate){timerRequest.Set(false,1);RestoreTimerPolicy();lastMessage="Memory tools stopped.";}}
 }
 
 // An injectable timer boundary permits complete acquire/release tests without changing Windows timers.
@@ -217,6 +285,9 @@ public sealed class GamingTimerRequest {
         bool success=Native?api.Native(nativeUnits,false,out observed)==0:api.End((uint)EffectiveMilliseconds)==0;
         if(!success)throw new InvalidOperationException("Windows could not release this app's timer request. The active request remains tracked; retry stop or exit the app.");
         Active=false;Native=false;RequestedMilliseconds=0;EffectiveMilliseconds=0;ObservedMilliseconds=0;nativeUnits=0;
+    }
+    public double ReadObservation(){
+        lock(gate){uint maximum,minimum,current;ObservedMilliseconds=api.Query(out maximum,out minimum,out current)==0?current/10000.0:Double.NaN;return ObservedMilliseconds;}
     }
     public void Set(bool enabled,double milliseconds){
         if(Double.IsNaN(milliseconds)||Double.IsInfinity(milliseconds)||milliseconds<0.5||milliseconds>16||Math.Abs(milliseconds*2-Math.Round(milliseconds*2))>0.000001)throw new ArgumentOutOfRangeException("milliseconds","Choose 0.5 to 16 ms in steps of 0.5 ms.");

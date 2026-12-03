@@ -27,8 +27,9 @@ function Get-GamingExtraDefinitions {
 function Get-GamingSleepTimeout {
     param([string]$PlanGuid)
     if($PlanGuid -notmatch '^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$'){throw 'Invalid power scheme.'}
-    $value=(& "$env:WINDIR\System32\powercfg.exe" /query $PlanGuid '238c9fa8-0aad-41ed-83f4-97be242c8f20' '29f6c1db-86da-48c5-9fdb-f2b67b1f44da' | Out-String)
-    if($LASTEXITCODE -ne 0){throw 'Could not inspect the selected power scheme.'}
+    $query=Invoke-GamingSystemCommand -Name 'powercfg.exe' -Arguments @('/query',$PlanGuid,'238c9fa8-0aad-41ed-83f4-97be242c8f20','29f6c1db-86da-48c5-9fdb-f2b67b1f44da')
+    if($query.ExitCode -ne 0){throw 'Could not inspect the selected power scheme.'}
+    $value=$query.Output
     $hex=@([regex]::Matches($value,'0x([0-9a-fA-F]{8})')|ForEach-Object{$_.Groups[1].Value})
     if($hex.Count -lt 2){throw 'Power scheme timeout format was not recognized.'}
     return [Convert]::ToUInt32($hex[$hex.Count-2],16)
@@ -81,9 +82,12 @@ function Invoke-GamingExtras {
             $plan=[string]$Snapshot.Sleep.PlanGuid;$current=Get-GamingSleepTimeout $plan
             $wanted=if($Operation -eq 'Apply'){[uint32]0}else{[uint32]$Snapshot.Sleep.BeforeSeconds}
             if($Operation -eq 'Restore' -and $current -notin @(0,$wanted)){$status='KeptUserChange'}else{
-                & "$env:WINDIR\System32\powercfg.exe" /setacvalueindex $plan '238c9fa8-0aad-41ed-83f4-97be242c8f20' '29f6c1db-86da-48c5-9fdb-f2b67b1f44da' $wanted | Out-Null
-                if($LASTEXITCODE -ne 0 -or (Get-GamingSleepTimeout $plan) -ne $wanted){throw 'Sleep timeout did not verify.'}
-                if((Get-GamingPowerPlan).Guid -eq $plan){& "$env:WINDIR\System32\powercfg.exe" /setactive $plan|Out-Null};$status=$Operation
+                $powerResult=Invoke-GamingSystemCommand -Name 'powercfg.exe' -Arguments @('/setacvalueindex',$plan,'238c9fa8-0aad-41ed-83f4-97be242c8f20','29f6c1db-86da-48c5-9fdb-f2b67b1f44da',[string]$wanted)
+                if($powerResult.ExitCode -ne 0 -or (Get-GamingSleepTimeout $plan) -ne $wanted){throw 'Sleep timeout did not verify.'}
+                if((Get-GamingPowerPlan).Guid -eq $plan){
+                    $activation=Invoke-GamingSystemCommand -Name 'powercfg.exe' -Arguments @('/setactive',$plan)
+                    if($activation.ExitCode -ne 0){throw 'The active sleep setting could not be refreshed.'}
+                };$status=$Operation
             }
             $results+=[pscustomobject]@{Name='Prevent AC sleep during session';Success=$true;Status=$status;Message='AC sleep timeout verified. Battery and display timeout are unchanged.'}
         }catch{$results+=[pscustomobject]@{Name='Prevent AC sleep during session';Success=$false;Status='Failed';Message=$_.Exception.Message}}

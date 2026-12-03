@@ -10,6 +10,22 @@ $checks=New-Object 'System.Collections.Generic.List[string]'
 function Assert-Update([bool]$Condition,[string]$Name){if(-not $Condition){throw $Name};$checks.Add($Name)}
 function Reject-Update([scriptblock]$Action,[string]$Name){$failed=$false;try{& $Action|Out-Null}catch{$failed=$true};Assert-Update $failed $Name}
 function Write-Fixture([string]$Root,[string]$Name,[string]$Text){$p=Join-Path $Root $Name;[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($p));[IO.File]::WriteAllText($p,$Text)}
+$sample=[byte[]](0..255);$inputStream=[IO.MemoryStream]::new($sample);$outputStream=[IO.MemoryStream]::new()
+try {
+ $null=[Framewell.Updates]::CopyBoundedAsync($inputStream,$outputStream,256,[Threading.CancellationToken]::None).GetAwaiter().GetResult()
+ Assert-Update ($outputStream.Length -eq 256 -and [Convert]::ToBase64String($outputStream.ToArray()) -ceq [Convert]::ToBase64String($sample)) 'Download accepts exactly the configured byte limit without changing content'
+}finally{$inputStream.Dispose();$outputStream.Dispose()}
+$inputStream=[IO.MemoryStream]::new([byte[]]::new(131072));$outputStream=[IO.MemoryStream]::new()
+try {
+ Reject-Update {[Framewell.Updates]::CopyBoundedAsync($inputStream,$outputStream,100000,[Threading.CancellationToken]::None).GetAwaiter().GetResult()} 'Actual response body cannot exceed limit even without Content-Length'
+ Assert-Update ($outputStream.Length -le 100000) 'Oversized response never writes beyond the configured limit'
+}finally{$inputStream.Dispose();$outputStream.Dispose()}
+$cancel=[Threading.CancellationTokenSource]::new();$cancel.Cancel();$inputStream=[IO.MemoryStream]::new($sample);$outputStream=[IO.MemoryStream]::new()
+try {
+ Reject-Update {[Framewell.Updates]::CopyBoundedAsync($inputStream,$outputStream,256,$cancel.Token).GetAwaiter().GetResult()} 'Download cancellation remains effective during body copy'
+ Assert-Update ($outputStream.Length -eq 0) 'Cancelled download writes no content'
+ Reject-Update {[Framewell.Updates]::CopyBoundedAsync($inputStream,$outputStream,0,[Threading.CancellationToken]::None).GetAwaiter().GetResult()} 'Invalid download limits are rejected'
+}finally{$inputStream.Dispose();$outputStream.Dispose();$cancel.Dispose()}
 Assert-Update ([Framewell.Updates]::ParseVersion('v3.2.0') -gt [Framewell.Updates]::ParseVersion('3.1.1-rc1')) 'Release versions compare numerically'
 foreach($p in @('../escape','C:\escape','file:stream','state/preferences.json','app/STATE/p.json','app/backups/a','folder./x','folder /x','/absolute')){
  Reject-Update {[Framewell.Updates]::SafePath($fixture,$p)} ('Unsafe path rejected: '+$p)

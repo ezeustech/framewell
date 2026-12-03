@@ -12,8 +12,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Framewell")]
 [assembly: AssemblyProduct("Framewell")]
 [assembly: AssemblyDescription("Gaming sessions, app profiles, and PC performance tools")]
-[assembly: AssemblyVersion("3.2.0.0")]
-[assembly: AssemblyFileVersion("3.2.0.0")]
+[assembly: AssemblyVersion("3.3.0.0")]
+[assembly: AssemblyFileVersion("3.3.0.0")]
 
 /// <summary>Pure package/argument rules shared with isolated publication checks.</summary>
 public static class PortableLayout
@@ -50,6 +50,7 @@ public static class PortableLayout
             "OptimizerTools.ps1", "WindowsGameSettings.ps1", "WindowsDisplayNative.cs",
             "DisplayWorker.ps1", "EmbeddedOptimizer.ps1", "MacInterface.ps1",
             "ResponsiveUI.ps1", "FramewellUpdateUI.ps1", "Framewell.Updater.exe",
+            "FramewellWorkspace.ps1", "FramewellMediaWatch.ps1", "SessionReview.ps1",
             "vendor\\optimizer\\GamingMode.Optimizer.dll", "vendor\\optimizer\\Newtonsoft.Json.dll",
             "vendor\\optimizer\\features.json"
         };

@@ -15,7 +15,7 @@ The Windows tools reuse and modify **Optimizer 17.0**, created by hellzerg and c
 
 AI assistance is not an independent audit, certification, performance benchmark, or guarantee of correctness. Much of the automated testing was developed with the same AI assistance as the implementation. Tests can share incorrect assumptions with the code they test.
 
-The app has been checked on a single Windows 11 development PC. Read-only native checks and isolated tests cover important paths, but live system mutations, administrator handoff, every upstream action, anti-cheat compatibility, and broad hardware behavior have not all been exercised. There is no measured universal FPS or latency improvement. Version 3.2's updater and responsiveness changes, including their tests, were also implemented with Codex assistance.
+The app has been checked on a single Windows 11 development PC. Read-only native checks and isolated tests cover important paths, but live system mutations, administrator handoff, every upstream action, anti-cheat compatibility, and broad hardware behavior have not all been exercised. There is no measured universal FPS or latency improvement. Versions 3.2 and 3.3, including updater, workspace, companion integration, reliability changes, tests, and release documentation, were implemented with substantial Codex assistance.
 
 ## Runtime behavior
 

@@ -1,5 +1,5 @@
 FRAMEWELL
-Your PC. Your session.
+Gaming sessions, app profiles, and Windows tools.
 
 1. Right-click the downloaded ZIP and choose Extract All.
 2. Open the extracted folder.

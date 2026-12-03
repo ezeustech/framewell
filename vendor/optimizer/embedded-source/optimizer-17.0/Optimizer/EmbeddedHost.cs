@@ -75,6 +75,7 @@ namespace Optimizer {
             return result;
         }
         public static void SelectSection(Control view, string sectionId) { RequireView(view).EmbeddedSelectSection(sectionId); }
+        public static void RefreshStates(Control view) { RequireView(view).RefreshEmbeddedStates(); }
         public static EmbeddedSection[] GetCategories() { return GetSections(); }
         public static void SelectCategory(Control view, string categoryId) { SelectSection(view, categoryId); }
         public static void ApplyTheme(Control view, string accentHex, bool light) {

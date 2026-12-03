@@ -1,4 +1,4 @@
-# Local status and reversible session settings. No changes occur on import.
+﻿# Local status and reversible session settings. No changes occur on import.
 $script:GamingPerformanceRoot=$PSScriptRoot
 function Get-GamingPreferences {
     $defaults=[ordered]@{Version=2;Theme='Dark';DeepTrim=$true;KeepISLC=$false;PowerMode='Current';ReduceAnimations=$false;ReduceTransparency=$false;DisableBackgroundCapture=$true;DisableBrowserBackground=$true;CloseBrowsers=$true;CloseLaunchers=$true;CloseCloudSync=$true;CloseMediaApps=$true;CloseDesktopExtras=$true;PauseSearch=$true;PausePrinting=$true;PauseVR=$true;PausePeripheralHelpers=$true;ReduceMenuAnimation=$false;ReduceTooltipAnimation=$false;ReduceComboAnimation=$false;DisableCursorShadow=$false;DisableMouseAcceleration=$false;PreventSleep=$false;CloseAfterActivation=$true}
@@ -50,11 +50,43 @@ public static class GamingNativeMetrics {
 }
 '@
 }
+function Invoke-GamingSystemCommand {
+    param(
+        [Parameter(Mandatory=$true)][ValidateSet('powercfg.exe','netsh.exe')][string]$Name,
+        [Parameter(Mandatory=$true)][string[]]$Arguments,
+        [ValidateRange(1,30)][int]$TimeoutSeconds=10
+    )
+    # The PowerShell native-command pipeline creates a visible console in a
+    # GUI host. Fixed Windows helpers use redirected, console-free children.
+    if($Arguments.Count -lt 1 -or $Arguments.Count -gt 16){throw 'Invalid system command arguments.'}
+    foreach($argument in $Arguments){
+        if([string]::IsNullOrWhiteSpace($argument) -or $argument.Length -gt 128 -or $argument -notmatch '^[A-Za-z0-9/_-]+$'){throw 'Invalid system command argument.'}
+    }
+    $start=New-Object Diagnostics.ProcessStartInfo
+    $start.FileName=Join-Path ([Environment]::SystemDirectory) $Name
+    $start.Arguments=$Arguments -join ' '
+    $start.UseShellExecute=$false
+    $start.CreateNoWindow=$true
+    $start.WindowStyle=[Diagnostics.ProcessWindowStyle]::Hidden
+    $start.RedirectStandardOutput=$true
+    $start.RedirectStandardError=$true
+    $process=New-Object Diagnostics.Process
+    $process.StartInfo=$start
+    try {
+        if(-not $process.Start()){throw 'The Windows helper could not start.'}
+        $output=$process.StandardOutput.ReadToEndAsync()
+        $errorText=$process.StandardError.ReadToEndAsync()
+        if(-not $process.WaitForExit($TimeoutSeconds*1000)){
+            try{$process.Kill();[void]$process.WaitForExit(2000)}catch{}
+            throw ($Name+' did not respond within '+$TimeoutSeconds+' seconds.')
+        }
+        [pscustomobject]@{ExitCode=$process.ExitCode;Output=$output.GetAwaiter().GetResult();Error=$errorText.GetAwaiter().GetResult()}
+    } finally {$process.Dispose()}
+}
 function Get-GamingPowerPlan {
-    $line=(& "$env:WINDIR\System32\powercfg.exe" /getactivescheme | Out-String).Trim()
-    $guid=[regex]::Match($line,'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
-    $name=[regex]::Match($line,'\((.*)\)').Groups[1].Value
-    [pscustomobject]@{Guid=$guid;Name=$name}
+    Initialize-GamingSystemNative
+    $plan=[GamingSystemNative]::ReadPowerPlan()
+    [pscustomobject]@{Guid=$plan[0];Name=$plan[1]}
 }
 function Get-GamingRegistryDefinitions {
     @(
@@ -140,8 +172,8 @@ function Invoke-GamingTuning {
             if($Operation -eq 'Restore' -and $current.Guid -notin @($high,$wanted)){
                 $results+=[pscustomobject]@{Name='Power plan';Status='KeptUserChange';Success=$true;Message='A later power-plan selection was kept.'}
             }else{
-                & "$env:WINDIR\System32\powercfg.exe" /setactive $wanted | Out-Null
-                if($LASTEXITCODE -ne 0 -or (Get-GamingPowerPlan).Guid -ne $wanted){throw 'Power plan could not be selected.'}
+                $powerResult=Invoke-GamingSystemCommand -Name 'powercfg.exe' -Arguments @('/setactive',$wanted)
+                if($powerResult.ExitCode -ne 0 -or (Get-GamingPowerPlan).Guid -ne $wanted){throw 'Power plan could not be selected.'}
                 $results+=[pscustomobject]@{Name='Power plan';Status=$Operation;Success=$true;Message='Selected and verified.'}
             }
         }catch{$results+=[pscustomobject]@{Name='Power plan';Status='Failed';Success=$false;Message=$_.Exception.Message}}
@@ -183,7 +215,11 @@ function Get-PerformanceDashboard {
     Initialize-GamingNative
     [uint32]$maximum=0;[uint32]$minimum=0;[uint32]$current=0
     $timerStatus=[GamingNativeMetrics]::NtQueryTimerResolution([ref]$maximum,[ref]$minimum,[ref]$current)
-    $wifiText=(& "$env:WINDIR\System32\netsh.exe" wlan show interfaces | Out-String)
+    if(-not $script:GamingWifiCache -or ([datetime]::UtcNow-$script:GamingWifiCache.Time).TotalSeconds -ge 60){
+        $wifiResult=Invoke-GamingSystemCommand -Name 'netsh.exe' -Arguments @('wlan','show','interfaces')
+        $script:GamingWifiCache=@{Time=[datetime]::UtcNow;Text=$wifiResult.Output}
+    }
+    $wifiText=$script:GamingWifiCache.Text
     $band=[regex]::Match($wifiText,'(?im)^\s*Band\s*:\s*(.+)$').Groups[1].Value.Trim()
     $speed=[regex]::Match($wifiText,'(?im)^\s*Receive rate \(Mbps\)\s*:\s*(.+)$').Groups[1].Value.Trim()
     $signal=[regex]::Match($wifiText,'(?im)^\s*Signal\s*:\s*(.+)$').Groups[1].Value.Trim()

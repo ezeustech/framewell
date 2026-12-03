@@ -4,7 +4,8 @@ $script:GamingSettingsProfilesRoot=$PSScriptRoot
 function Get-GamingSettingsProfileScopeFiles {
     param([string]$Scope)
     switch($Scope){
-        'All' {@('game-process-preferences.json','games.json','game-bindings.json','game-scan-folders.json','network-servers.json','network-preferences.json','profiles.json','memory-preferences.json','optimizer-view.json')}
+        'All' {@('game-process-preferences.json','games.json','game-bindings.json','game-scan-folders.json','network-servers.json','network-preferences.json','profiles.json','memory-preferences.json','optimizer-view.json','workspace-preferences.json')}
+        {$_ -in @('Appearance','Overview','Settings')} {@('workspace-preferences.json')}
         'Games' {@('game-process-preferences.json','games.json','game-bindings.json','game-scan-folders.json')}
         'Network' {@('network-servers.json','network-preferences.json')}
         'Profiles' {@('profiles.json')}
@@ -14,9 +15,19 @@ function Get-GamingSettingsProfileScopeFiles {
     }
 }
 function Get-GamingSettingsProfileScopes { @('All','Overview','Performance','Games','Network','Profiles','Appearance','Memory','Tools','Settings') }
+function Assert-GamingWorkspaceProfileData {
+    param($Value)
+    $keys=@('Version','Density','Widgets');$widgets=@('Readings','Memory','QuickAccess','Recovery','Readiness','Activity')
+    if($Value -isnot [pscustomobject] -or @($Value.PSObject.Properties).Count -ne $keys.Count -or @($Value.PSObject.Properties.Name|Where-Object{$_ -cnotin $keys}).Count){throw 'Invalid workspace configuration fields.'}
+    if(($Value.Version -isnot [int] -and $Value.Version -isnot [long]) -or $Value.Version -ne 1){throw 'Unsupported workspace configuration version.'}
+    if($Value.Density -isnot [string] -or $Value.Density -cnotin @('comfortable','compact')){throw 'Invalid workspace density.'}
+    if($Value.Widgets -isnot [pscustomobject] -or @($Value.Widgets.PSObject.Properties).Count -ne $widgets.Count -or @($Value.Widgets.PSObject.Properties.Name|Where-Object{$_ -cnotin $widgets}).Count){throw 'Invalid workspace widget fields.'}
+    foreach($key in $widgets){if($Value.Widgets.$key -isnot [bool]){throw 'Workspace widget choices must be booleans.'}}
+}
 function Test-GamingPortableConfiguration {
     param([string]$Name,$Value)
     switch($Name){
+        'workspace-preferences.json' {Assert-GamingWorkspaceProfileData $Value}
         'network-servers.json' {
             if($Value.Version -ne 1 -or @($Value.Servers).Count -gt 1000 -or @($Value.PSObject.Properties.Name|Where-Object{$_ -notin @('Version','Servers')}).Count){throw 'Invalid server configuration.'}
             foreach($server in @($Value.Servers)){if(-not(Test-GamingNetworkServerData -Value $server)){throw 'Invalid saved server.'}}
@@ -122,6 +133,11 @@ function Save-GamingSettingsProfile {
     foreach($file in @(Get-GamingSettingsProfileScopeFiles $Scope)){
         $path=Join-Path $script:GamingSettingsProfilesRoot ('state\'+$file)
         if(Test-Path -LiteralPath $path -PathType Leaf){$files[$file]=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json}
+        elseif($file -eq 'workspace-preferences.json'){
+            # Appearance, Overview and Settings preserve the complete workspace layout.
+            # Capture defaults too, so a new profile can restore a never-customized layout.
+            $files[$file]=[pscustomobject]@{Version=1;Density='comfortable';Widgets=[pscustomobject]@{Readings=$true;Memory=$true;QuickAccess=$true;Recovery=$true;Readiness=$true;Activity=$true}}
+        }
     }
     $profile=ConvertTo-GamingSettingsProfile ([pscustomobject]@{Name=$Name;Scope=$Scope;Preferences=[pscustomobject]$selected;Files=[pscustomobject]$files}) -New
     $document=Read-GamingSettingsProfilesDocument

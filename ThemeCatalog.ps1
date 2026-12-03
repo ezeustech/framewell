@@ -1,4 +1,4 @@
-# Original color palettes inspired by character clothing and motifs. No artwork or logos.
+﻿# Original color palettes inspired by character clothing and motifs. No artwork or logos.
 function Get-GamingThemes {
     $rows=@(
         @('Dark','Dark','Essentials','Slate surfaces and a clear blue accent.','#087CFA','#282F3A','#232A35','#202630','#B8C2D2','#263E5D','#3B475B','#82BEFF'),
@@ -18,7 +18,7 @@ function Get-GamingThemes {
         @('DIO','DIO','Main rivals','Gold, obsidian and emerald.','#A67924','#29251A','#1B1912','#11120D','#D9D0B4','#4C4123','#544D32','#F1CF68'),
         @('Kars','Kars','Main rivals','Amethyst, garnet and bronze.','#975FBC','#302039','#201626','#18101E','#D6BBDD','#4F315D','#594060','#E0B483'),
         @('Kira','Yoshikage Kira','Main rivals','Lavender tailoring and pale rose.','#866FC0','#2C293E','#1E1B2C','#161320','#CCC4DF','#49415F','#534A67','#E5B9D3'),
-        @('Diavolo','Diavolo','Main rivals','Crimson, magenta and deep violet.','#BF426E','#341F30','#241521','#190F19','#DDBACF','#5C2C49','#603B53','#F29EB8'),
+        @('Diavolo','Diavolo','Main rivals','Magenta and deep violet with emerald-green highlights.','#BF426E','#341F30','#241521','#190F19','#DDBACF','#293F36','#45634F','#8FE3AC'),
         @('Pucci','Enrico Pucci','Main rivals','Midnight violet and celestial gold.','#7F6AB0','#252437','#191824','#11111B','#CCC5D8','#413954','#4D465E','#DDC781'),
         @('FunnyValentine','Funny Valentine','Main rivals','Dusty rose, royal blue and ivory.','#A15B8E','#302638','#221B28','#18131E','#DBBFD5','#53374E','#594558','#E8D6BD'),
         @('Tooru','Tooru','Main rivals','Forest green, violet and autumn gold.','#75724C','#282B22','#1B1E18','#12160F','#CDD0BC','#454632','#4B5140','#C9ABD9'),

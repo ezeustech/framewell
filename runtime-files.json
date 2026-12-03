@@ -1,5 +1,5 @@
 {
-  "Version": "3.2.0",
+  "Version": "3.3.0",
   "Files": [
     "GamingMode.exe",
     "GamingMode.ico",
@@ -61,10 +61,13 @@
     "vendor\\optimizer\\LICENSE-Poppins.txt",
     "GamingMode.exe.config",
     "ResponsiveUI.ps1",
+    "FramewellMediaWatch.ps1",
     "FramewellUpdateUI.ps1",
     "Framewell.Updater.exe",
     "FramewellUpdates.cs",
     "UpdateHelper.cs",
-    "Build-Updater.ps1"
+    "Build-Updater.ps1",
+    "FramewellWorkspace.ps1",
+    "SessionReview.ps1"
   ]
 }

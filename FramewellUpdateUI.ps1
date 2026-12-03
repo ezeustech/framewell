@@ -1,7 +1,7 @@
 ﻿function Add-FramewellUpdateControls {
     param($UI)
     $card=New-MacCard $UI 'Framewell updates'
-    [void]$card.Panel.Children.Add((New-MacText $UI 'Version 3.2.0' 13 -Secondary))
+    [void]$card.Panel.Children.Add((New-MacText $UI 'Version 3.3.0' 13 -Secondary))
     [void]$card.Panel.Children.Add((New-MacToggle $UI 'AutomaticUpdates' 'Automatic updates' 'Checks for stable releases in the background. Verified updates install after you close Framewell. Profiles and settings are preserved.'))
     $status=New-MacText $UI 'Updates come from the official Framewell GitHub releases.' 12 -Secondary
     $status.Margin='0,6,0,12';$null=Register-MacControl $UI 'UpdateStatus' $status;[void]$card.Panel.Children.Add($status)
@@ -46,7 +46,7 @@ function Start-FramewellUpdateCheck {
     if($UI.UpdateJob -and -not $UI.UpdateJob.Complete){return}
     if(-not ('Framewell.Updates' -as [type])){$UI.Controls.UpdateStatus.Text='Open Framewell.exe to use automatic updates.';return}
     $UI.UpdateManualDownload=([bool]$Download -and -not $Automatic)
-    $UI.UpdateJob=[Framewell.Updates]::Start($script:GamingRoot,'3.2.0',[bool]$Download)
+    $UI.UpdateJob=[Framewell.Updates]::Start($script:GamingRoot,'3.3.0',[bool]$Download)
     $UI.Controls.CheckUpdates.IsEnabled=$false;$UI.Controls.DownloadUpdate.IsEnabled=$false
     $UI.UpdateTimer.Start()
 }

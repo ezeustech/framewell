@@ -1,7 +1,7 @@
-Framewell 3.2.0 - Windows x64
+Framewell 3.3.0 - Windows x64
 
 START HERE
-1. Download Framewell-3.2.0-win-x64.zip.
+1. Download Framewell-3.3.0-win-x64.zip.
 2. Extract the entire ZIP to a writable local folder.
 3. Double-click Framewell.exe. Keep the app folder beside it.
 

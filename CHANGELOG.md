@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.0
+
+- Adds searchable previews for all 33 palettes, compact/comfortable spacing, and six configurable overview widgets. Workspace layout is included in supported settings profiles.
+- Shows snapshot freshness, background-check progress and failures, local activity, and an allowlisted diagnostic export.
+- Adds an on-demand Media Watch companion summary and a configurable launcher, without requiring the author's installation paths.
+- Includes gaming-session change previews and recovery history. Historical entries are informational; only the current session journal can be restored.
+- Preserves fitted window bounds, fullscreen controls, native power-plan reads, cached Wi-Fi reads, and the installed embedded-tools improvements.
+- Reuses background modules, bounds read durations, prevents late results from changing a closed view, and stops polling while idle.
+- Runs Windows utility helpers without console windows. Strengthens update downloading and keeps personal state out of public archives.
+
 ## 3.2.0
 
 - Moves window controls to the top right, enlarges their click targets, and shows action icons on hover or keyboard focus.

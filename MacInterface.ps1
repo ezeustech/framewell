@@ -3,6 +3,8 @@
 if (-not (Get-Command Get-GamingThemes -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot 'ThemeCatalog.ps1') }
 if (-not (Get-Command Get-GamingEmbeddedOptimizerInfo -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot 'EmbeddedOptimizer.ps1') }
 if (-not (Get-Command Initialize-FramewellReads -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot 'ResponsiveUI.ps1') }
+if (-not (Get-Command Add-FramewellMediaWatchControls -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot 'FramewellMediaWatch.ps1') }
+if (-not (Get-Command Add-FramewellWorkspaceControls -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot 'FramewellWorkspace.ps1') }
 if (-not (Get-Command Add-FramewellUpdateControls -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot 'FramewellUpdateUI.ps1') }
 
 function ConvertTo-MacGamingThemedXaml {
@@ -88,6 +90,7 @@ function Apply-MacGamingTheme {
         if($UI.Controls.ContainsKey('ThemeSwatches')){foreach($pair in @(@(0,$palette.Accent),@(1,$palette.Metric),@(2,$palette.Surface),@(3,$palette.Background))){$UI.Controls.ThemeSwatches.Children[[int]$pair[0]].Background=New-Object Windows.Media.SolidColorBrush ([Windows.Media.ColorConverter]::ConvertFromString([string]$pair[1]))}}
         Set-MacGamingPage $UI $UI.CurrentPage
         if($UI.EmbeddedOptimizerView){try{Set-GamingEmbeddedOptimizerTheme -View $UI.EmbeddedOptimizerView -Theme $Theme}catch{if($UI.Controls.ContainsKey('WindowsToolsStatus')){$UI.Controls.WindowsToolsStatus.Text=$_.Exception.Message}}}
+        if($UI.WorkspaceBuilt){Update-FramewellWorkspaceThemes $UI}
     } finally { $UI.ApplyingTheme = $false }
 }
 
@@ -113,6 +116,7 @@ function Sync-MacGamingUi {
 function Set-MacGamingStatus {
     param($UI, [string]$Message)
     $UI.Controls.StatusText.Text = $Message
+    if($UI.WorkspaceBuilt){Add-FramewellWorkspaceActivity $UI $Message}
     Sync-MacGamingUi $UI
 }
 
@@ -148,7 +152,6 @@ function Update-MacGamingGameList {
     if ($Reload) { $UI.Games = @(Get-GameLibrary) }
     $search = [string]$UI.Controls.GameSearch.Text
     $filtered = @($UI.Games | Where-Object { [string]::IsNullOrWhiteSpace($search) -or $_.Name.IndexOf($search, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | Sort-Object Name)
-    $UI.Controls.GameList.ItemsSource = $null
     $UI.Controls.GameList.ItemsSource = $filtered
     $UI.Controls.GameCount.Text = [string]$filtered.Count + ' games'
     $UI.Controls.GameList.Height = [math]::Min(180,[math]::Max(84,($filtered.Count*42)))
@@ -238,6 +241,7 @@ function Update-MacGamingDashboard {
     $UI.Controls.LastChange.Text = if ($state -and $null -ne $state.AfterCount) { 'Last session: ' + $state.BeforeCount + ' to ' + $state.AfterCount + ' processes after activation.' } else { 'Your measured before-and-after count will appear after activation.' }
     $UI.Controls.SidebarComputer.Text = [string]$env:COMPUTERNAME
     if($UI.Controls.ContainsKey('QuickMemoryAvailable')){try{Update-MacGamingMemory $UI}catch{$UI.Controls.QuickMemoryStandby.Text='Memory readings unavailable'}}
+    if($UI.WorkspaceBuilt){$UI.WorkspaceSnapshotAt=[datetime]::UtcNow;Update-FramewellWorkspaceReadiness $UI}
 }
 
 function Show-MacGamingResult {
@@ -1019,6 +1023,8 @@ function Add-MacGamingWindowsToolsControls {
     $sections=New-Object Windows.Controls.ComboBox;$sections.DisplayMemberPath='Name';$sections.Margin='0,0,10,0';$sections.MinWidth=150;$null=Register-MacControl $UI 'WindowsToolsSection' $sections;[void]$bar.Children.Add($sections)
     $admin=New-MacButton $UI 'WindowsToolsAdministrator' 'Enable administrator tools';$admin.Margin='0,0,8,0';$admin.Padding='12,8';[Windows.Controls.Grid]::SetColumn($admin,1);[void]$bar.Children.Add($admin)
     $release=New-MacButton $UI 'WindowsToolsUnload' 'Unload';$release.Margin='0';$release.Padding='12,8';$release.ToolTip='Close the embedded toolbox and release its active view. Reopen it from the sidebar.';[Windows.Controls.Grid]::SetColumn($release,2);[void]$bar.Children.Add($release)
+    $refresh=New-MacButton $UI 'WindowsToolsRefreshState' 'Refresh detected states';$refresh.Margin='0,6,0,0';[Windows.Controls.Grid]::SetRow($refresh,2);[Windows.Controls.Grid]::SetColumnSpan($refresh,3);$extraRow=New-Object Windows.Controls.RowDefinition;$extraRow.Height='Auto';[void]$bar.RowDefinitions.Add($extraRow);[void]$bar.Children.Add($refresh)
+    $refresh.Add_Click({try{if($UI.EmbeddedOptimizerView){[Optimizer.EmbeddedHost]::RefreshStates($UI.EmbeddedOptimizerView);$UI.Controls.WindowsToolsStatus.Text='States refreshed from Windows. Applied / Partial / Not applied describe checked settings; Not verified is a saved selection only. Administrator mode controls editing, not detection.'}}catch{$UI.Controls.WindowsToolsStatus.Text=$_.Exception.Message}}.GetNewClosure())
     $status=New-MacText $UI 'Tools load when you open this page.' 10 -Secondary;$status.Margin='0,7,0,0';$null=Register-MacControl $UI 'WindowsToolsStatus' $status;[Windows.Controls.Grid]::SetRow($status,1);[Windows.Controls.Grid]::SetColumnSpan($status,3);[void]$bar.Children.Add($status)
     [Windows.Controls.Grid]::SetRow($bar,1);[void]$page.Children.Add($bar)
     $surface=New-Object Windows.Controls.Border;$surface.BorderThickness=1;$surface.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty,'MacBrushE1E5EC');$surface.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'MacBrushFFFFFF');$surface.ClipToBounds=$true
@@ -1096,7 +1102,7 @@ function Show-MacGamingWindowsTools {
             [void]$UI.Controls.WindowsToolsArea.Children.Add($formsHost)
             $UI.Controls.WindowsToolsPlaceholder.Visibility='Collapsed'
             $UI.Controls.WindowsToolsAdministrator.Visibility=if($info.IsAdministrator){'Collapsed'}else{'Visible'}
-            $UI.Controls.WindowsToolsStatus.Text=if($info.IsAdministrator){'Administrator tools enabled. Apply only the changes you choose; session Restore does not undo these system changes.'}else{'Preview mode. Enable administrator tools to restart this app with Windows approval before making system changes.'}
+            $UI.Controls.WindowsToolsStatus.Text=if($info.IsAdministrator){'Administrator tools enabled. Apply only the changes you choose; session Restore does not undo these system changes.'}else{'Read-only: live detection is available. Applied / Partial / Not verified describe current evidence. Enable administrator tools to edit.'}
         }
         $sectionId=if($Section){Resolve-MacGamingWindowsSection $UI $Section}elseif($UI.Controls.WindowsToolsSection.SelectedItem){[string]$UI.Controls.WindowsToolsSection.SelectedItem.Id}else{Resolve-MacGamingWindowsSection $UI ''}
         $match=$UI.Controls.WindowsToolsSection.ItemsSource|Where-Object Id -eq $sectionId|Select-Object -First 1
@@ -1152,7 +1158,7 @@ function Register-MacGamingV3Handlers {
     $c.NetworkSaveServer.Add_Click({try{$row=Save-GamingNetworkServer -Name ([string]$UI.Controls.NetworkServerName.Text) -HostName ([string]$UI.Controls.NetworkHost.Text) -Protocol ([string]$UI.Controls.NetworkProtocol.SelectedItem) -Port ([int]$UI.Controls.NetworkPort.Text) -GameId ([string]$UI.Controls.NetworkGame.SelectedItem.Id);Update-MacGamingServers $UI;Set-MacGamingStatus $UI 'Endpoint saved.'}catch{Set-MacGamingStatus $UI $_.Exception.Message}}.GetNewClosure())
     $c.NetworkRemoveServer.Add_Click({try{$selected=$UI.Controls.NetworkServer.SelectedItem;if($selected){$r=Remove-GamingNetworkServer -Id $selected.Id;Update-MacGamingServers $UI;Set-MacGamingStatus $UI ([string]$r.Message)}}catch{Set-MacGamingStatus $UI $_.Exception.Message}}.GetNewClosure())
     $c.SettingsProfileSave.Add_Click({try{$scope=[string]$UI.Controls.SettingsProfileScope.SelectedItem;if($UI.OptimizerCatalog -and $scope -in @('All','Tools') -and (Get-Command Save-GamingOptimizerView -ErrorAction SilentlyContinue)){$null=Save-GamingOptimizerView -Search ([string]$UI.Controls.OptimizerSearch.Text)};$r=Save-GamingSettingsProfile -Name ([string]$UI.Controls.SettingsProfileName.Text) -Scope $scope;Update-MacGamingSettingsProfiles $UI;Set-MacGamingStatus $UI 'Settings profile saved.'}catch{Set-MacGamingStatus $UI $_.Exception.Message}}.GetNewClosure())
-    $c.SettingsProfileApply.Add_Click({try{$id=[string]$UI.Controls.SettingsProfileChoice.SelectedItem.Id;if($id){$r=Apply-GamingSettingsProfile -Id $id;Update-MacGamingDashboard $UI;Update-MacGamingGameList $UI -Reload;Update-MacGamingProfiles $UI;Update-MacGamingServers $UI -ReloadGames -LoadPreferences;Update-MacGamingMemory $UI -LoadPreferences;Update-MacGamingOptimizer $UI -Reload;$UI.Controls.SettingsProfileStatus.Text=[string]$r.Message;Set-MacGamingPage $UI 'Profiles'}}catch{Set-MacGamingStatus $UI $_.Exception.Message}}.GetNewClosure())
+    $c.SettingsProfileApply.Add_Click({try{$id=[string]$UI.Controls.SettingsProfileChoice.SelectedItem.Id;if($id){$r=Apply-GamingSettingsProfile -Id $id;Apply-FramewellWorkspacePreferences $UI (Get-FramewellWorkspacePreferences);Update-MacGamingDashboard $UI;Update-MacGamingGameList $UI -Reload;Update-MacGamingProfiles $UI;Update-MacGamingServers $UI -ReloadGames -LoadPreferences;Update-MacGamingMemory $UI -LoadPreferences;Update-MacGamingOptimizer $UI -Reload;$UI.Controls.SettingsProfileStatus.Text=[string]$r.Message;Set-MacGamingPage $UI 'Profiles'}}catch{Set-MacGamingStatus $UI $_.Exception.Message}}.GetNewClosure())
     $c.SettingsProfileExport.Add_Click({try{$id=[string]$UI.Controls.SettingsProfileChoice.SelectedItem.Id;if($id){$r=Export-GamingSettingsProfile -Id $id;Set-MacGamingStatus $UI 'Profile export finished.'}}catch{Set-MacGamingStatus $UI $_.Exception.Message}}.GetNewClosure())
     $c.SettingsProfileImport.Add_Click({try{$r=Import-GamingSettingsProfile;Update-MacGamingSettingsProfiles $UI;if($r){Set-MacGamingStatus $UI 'Profile imported. Select it and Apply when ready.'}}catch{Set-MacGamingStatus $UI $_.Exception.Message}}.GetNewClosure())
     $c.SettingsProfileRemove.Add_Click({try{$id=[string]$UI.Controls.SettingsProfileChoice.SelectedItem.Id;if($id){$r=Remove-GamingSettingsProfile -Id $id;Update-MacGamingSettingsProfiles $UI;Set-MacGamingStatus $UI 'Settings profile removed.'}}catch{Set-MacGamingStatus $UI $_.Exception.Message}}.GetNewClosure())
@@ -1178,8 +1184,8 @@ function Show-MacGamingPanel {
     Add-Type -AssemblyName WindowsBase
     [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="Framewell" Width="1050" Height="790" MinWidth="960" MinHeight="700" WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="False" Background="#F6F7FA" ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI Variable, Segoe UI" FontSize="13" Foreground="#202634">
-  <shell:WindowChrome.WindowChrome><shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="8" CornerRadius="18" GlassFrameThickness="0" UseAeroCaptionButtons="False"/></shell:WindowChrome.WindowChrome>
+        Title="Framewell" Width="1050" Height="790" MinWidth="800" MinHeight="500" UseLayoutRounding="True" SnapsToDevicePixels="True" WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="False" Background="#F6F7FA" ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI Variable, Segoe UI" FontSize="13" Foreground="#202634">
+  <shell:WindowChrome.WindowChrome><shell:WindowChrome CaptionHeight="51" ResizeBorderThickness="8" CornerRadius="18" GlassFrameThickness="0" UseAeroCaptionButtons="False"/></shell:WindowChrome.WindowChrome>
   <Window.Resources>
     <SolidColorBrush x:Key="Muted" Color="#778095"/>
     <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
@@ -1189,7 +1195,7 @@ function Show-MacGamingPanel {
     </Style>
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#087CFA"/><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="23,13"/></Style>
     <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Margin" Value="0,3"/><Setter Property="Padding" Value="15,12"/><Setter Property="FontWeight" Value="Normal"/></Style>
-    <Style x:Key="Traffic" TargetType="Button"><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/><Setter Property="Margin" Value="3,0,0,0"/><Setter Property="Padding" Value="0"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Grid><Ellipse Width="18" Height="18" Fill="{TemplateBinding Background}" Stroke="#16000000" StrokeThickness="1"/><TextBlock x:Name="Glyph" Text="{TemplateBinding Content}" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#202634" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0"/></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Glyph" Property="Opacity" Value="1"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Glyph" Property="Opacity" Value="1"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Traffic" TargetType="Button"><Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/><Setter Property="Margin" Value="3,0,0,0"/><Setter Property="Padding" Value="0"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Grid Background="Transparent"><Ellipse Width="18" Height="18" Fill="{TemplateBinding Background}" Stroke="#16000000" StrokeThickness="1"/><TextBlock x:Name="Glyph" Text="{TemplateBinding Content}" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#202634" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.75"/></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Glyph" Property="Opacity" Value="1"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Glyph" Property="Opacity" Value="1"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
     <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="16"/><Setter Property="BorderBrush" Value="#E5E8EE"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="20"/></Style>
     <Style x:Key="SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,7"/></Style>
     <Style x:Key="SecondaryText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Foreground" Value="#7C8597"/><Setter Property="LineHeight" Value="20"/></Style>
@@ -1217,11 +1223,11 @@ function Show-MacGamingPanel {
       <Grid x:Name="MainWorkspace" Grid.Row="1">
         <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Grid.Column="0" Background="#F0F2F6" BorderBrush="#E1E5EC" BorderThickness="0,0,1,0">
-          <Grid Margin="14,24,14,18"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><Grid MinHeight="610" Margin="14,24,14,18"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel Margin="9,0,0,28"><Border Width="44" Height="44" CornerRadius="13" Background="#087CFA" HorizontalAlignment="Left"><Viewbox Margin="9"><Canvas Width="32" Height="24"><Path Fill="White" Data="M8,3 L24,3 C28,3 30,7 31,17 C32,23 27,25 22,18 L10,18 C5,25 0,23 1,17 C2,7 4,3 8,3 Z"/><Path Stroke="#087CFA" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M9,8 L9,14 M6,11 L12,11"/><Ellipse Canvas.Left="21" Canvas.Top="8" Width="3" Height="3" Fill="#087CFA"/><Ellipse Canvas.Left="25" Canvas.Top="12" Width="3" Height="3" Fill="#087CFA"/></Canvas></Viewbox></Border><TextBlock Text="Framewell" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,4"/><TextBlock Text="Gaming workspace" FontSize="11" Foreground="#8B93A3"/></StackPanel>
             <StackPanel Grid.Row="1"><TextBlock Text="WORKSPACE" FontSize="9" FontWeight="SemiBold" Foreground="#969EAC" Margin="13,0,0,8"/><Button x:Name="NavOverview" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE80F;" Width="27"/><TextBlock Text="Overview"/></StackPanel></Button><Button x:Name="NavGames" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7FC;" Width="27"/><TextBlock Text="Games"/></StackPanel></Button><Button x:Name="NavPerformance" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D9;" Width="27"/><TextBlock Text="Performance"/></StackPanel></Button><Button x:Name="NavNetwork" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE701;" Width="27"/><TextBlock Text="Network"/></StackPanel></Button></StackPanel>
-            <StackPanel Grid.Row="3" Margin="10,0"><TextBlock Text="APPEARANCE" FontSize="9" FontWeight="SemiBold" Foreground="#969EAC" Margin="0,0,0,8"/><ComboBox x:Name="AppearanceTheme" Margin="0,0,0,18"><ComboBoxItem Content="Dark"/><ComboBoxItem Content="Light"/></ComboBox><Border Height="1" Background="#DDE2EA" Margin="0,0,0,17"/><TextBlock x:Name="SidebarComputer" Text="THIS PC" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="Changes you can undo." FontSize="11" Foreground="#9098A7" Margin="0,5,0,0"/></StackPanel>
-          </Grid>
+            <StackPanel Grid.Row="3" Margin="10,0"><TextBlock Text="APPEARANCE" FontSize="9" FontWeight="SemiBold" Foreground="#969EAC" Margin="0,0,0,8"/><ComboBox x:Name="AppearanceTheme" Margin="0,0,0,18"><ComboBoxItem Content="Dark"/><ComboBoxItem Content="Light"/></ComboBox><Border Height="1" Background="#DDE2EA" Margin="0,0,0,17"/><TextBlock x:Name="SidebarComputer" Text="THIS PC" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="Profiles and system tools." FontSize="11" Foreground="#9098A7" Margin="0,5,0,0"/></StackPanel>
+          </Grid></ScrollViewer>
         </Border>
         <Grid Grid.Column="1" Margin="30,25,30,18">
           <ScrollViewer x:Name="PageOverview" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -1282,6 +1288,9 @@ function Show-MacGamingPanel {
     Add-MacGamingV2Controls $ui
     Add-MacGamingV3Controls $ui
     Add-FramewellUpdateControls $ui
+    Add-FramewellMediaWatchControls $ui
+    Add-FramewellWorkspaceControls $ui
+    Add-FramewellReviewControls $ui
     $initialPreferences = Get-GamingPreferences
     Apply-MacGamingTheme $ui ([string]$initialPreferences.Theme)
     $previousStatusCallback = $script:GamingStatusCallback
@@ -1289,6 +1298,7 @@ function Show-MacGamingPanel {
 
     $ui.Actions.Refresh = { Request-FramewellDashboard $ui }.GetNewClosure()
     $ui.Actions.Enter = {
+        if(-not (Show-FramewellReview $ui -Confirm)){return}
         $operation = { Invoke-GamingAction 'Enter' }
         $null = Invoke-MacGamingBusy $ui $operation 'Saving your session and clearing optional background work...' 'Gaming Mode is on.' -CloseOnSuccess -RefreshDashboard
     }.GetNewClosure()
@@ -1317,6 +1327,7 @@ function Show-MacGamingPanel {
         if (-not $selected) { return }
         $gameId = [string]$selected.Id
         $enterMode = [bool]$ui.Controls.EnterBeforeLaunch.IsChecked
+        if($enterMode -and -not (Show-FramewellReview $ui -Confirm)){return}
         $operation = { Start-GamingGame -GameId $gameId -EnterMode:$enterMode }.GetNewClosure()
         $null = Invoke-MacGamingBusy $ui $operation ('Preparing ' + [string]$selected.Name + '...') 'Game launch requested.' -CloseOnSuccess:$enterMode -RefreshDashboard
     }.GetNewClosure()
@@ -1351,8 +1362,23 @@ function Show-MacGamingPanel {
 
     $controls.CloseWindow.Add_Click({ if (-not $ui.Busy) { $ui.Window.Close() } }.GetNewClosure())
     $controls.MinimizeWindow.Add_Click({ $ui.Window.WindowState = 'Minimized' }.GetNewClosure())
-    $controls.MaximizeWindow.Add_Click({ $ui.Window.WindowState = if ($ui.Window.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' } }.GetNewClosure())
-    $controls.TitleBar.Add_MouseLeftButtonDown({ param($sender,$eventArgs) if ($eventArgs.ClickCount -eq 2) { $ui.Window.WindowState = if ($ui.Window.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' } } else { $ui.Window.DragMove() } }.GetNewClosure())
+    $controls.MaximizeWindow.Add_Click({ if($ui.Fullscreen){Set-FramewellFullscreen $ui $false}else{$ui.Window.WindowState=if($ui.Window.WindowState -eq 'Maximized'){'Normal'}else{'Maximized'}} }.GetNewClosure())
+    # WindowChrome handles native caption drag, snap and double-click.
+    $window.Add_SourceInitialized({
+        Fit-FramewellWindow $ui
+    }.GetNewClosure())
+    $window.Add_StateChanged({
+        $maximized=$ui.Window.WindowState -eq 'Maximized'
+        $ui.Controls.MaximizeWindow.Content=[string][char]$(if($maximized){0xE923}else{0xE922})
+        $ui.Controls.MaximizeWindow.ToolTip=if($maximized){'Restore window'}else{'Maximize window'}
+    }.GetNewClosure())
+    $window.Add_PreviewKeyDown({param($sender,$e)
+        if($e.Key -eq 'F11' -or ($e.Key -eq 'Escape' -and $ui.Fullscreen)){
+            Set-FramewellFullscreen $ui (-not $ui.Fullscreen)
+            $e.Handled=$true
+        }
+    }.GetNewClosure())
+    $ui.Chrome=[System.Windows.Shell.WindowChrome]::GetWindowChrome($window)
     $window.Add_Closing({ param($sender,$eventArgs) if ($ui.Busy) { $eventArgs.Cancel = $true } }.GetNewClosure())
     $window.Add_Closed({Stop-FramewellReads $ui;try{Remove-MacGamingEmbeddedOptimizer $ui}catch{}}.GetNewClosure())
     $controls.NavOverview.Add_Click({ Set-MacGamingPage $ui 'Overview' }.GetNewClosure())

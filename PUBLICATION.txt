@@ -1,7 +1,7 @@
-Framewell 3.2.0 (previously Gaming Mode)
+Framewell 3.3.0 (previously Gaming Mode)
 
 Portable use:
-  1. Download Framewell-3.2.0-win-x64.zip.
+  1. Download Framewell-3.3.0-win-x64.zip.
   2. Extract the entire ZIP to a writable local folder.
   3. Double-click Framewell.exe and keep the app folder beside it.
 
@@ -10,8 +10,8 @@ Support files and documentation are under app. Personal data is under app/state.
 Existing flat Gaming Mode installations retain their original state location.
 
 Assets:
-  Framewell-3.2.0-win-x64.zip
-  Framewell-3.2.0-source.zip
+  Framewell-3.3.0-win-x64.zip
+  Framewell-3.3.0-source.zip
   SHA256SUMS.txt
 
 This is an unsigned early-stage Windows x64 release. Windows may show a publisher
@@ -38,9 +38,10 @@ Broader OS/hardware, administrator handoff, live display changes, driver writes
 and anti-cheat compatibility still need validation. Obtain code signing and a
 broader hardware test matrix before calling this a stable general release.
 
-No automatic updater or telemetry is installed by the host. Embedded upstream
-automatic updater/feed/tray initialization is disabled. Explicit network tests
-and internet-connected tools contact their chosen endpoints.
+No telemetry or permanent updater service is installed by the host. Framewell's
+optional update checks contact its GitHub releases. Embedded upstream automatic
+updater/feed/tray initialization is disabled. Explicit network tests and
+internet-connected tools contact their chosen endpoints.
 
 
 UPDATES

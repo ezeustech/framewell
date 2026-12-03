@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$OutputDirectory,
     [string]$CompilerCache = (Join-Path $env:TEMP 'gamingmode-build-compiler')
@@ -18,7 +18,19 @@ if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne $expected) {
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $compilerDirectory = Join-Path $CompilerCache 'roslyn-4.8.0'
 $compiler = Join-Path $compilerDirectory 'tasks\net472\csc.exe'
-if (-not (Test-Path -LiteralPath $compiler)) { [IO.Compression.ZipFile]::ExtractToDirectory($package,$compilerDirectory) }
+if (-not (Test-Path -LiteralPath $compiler)) {
+    # Interrupted extraction must not make every later source build fail.
+    # Preserve the incomplete cache; extract into a clean sibling directory.
+    if(Test-Path -LiteralPath $compilerDirectory){
+        $compilerDirectory=Join-Path $CompilerCache 'roslyn-4.8.0-recovered'
+        $compiler=Join-Path $compilerDirectory 'tasks\net472\csc.exe'
+        if((Test-Path -LiteralPath $compilerDirectory) -and -not(Test-Path -LiteralPath $compiler)){
+            $compilerDirectory=Join-Path $CompilerCache ('roslyn-4.8.0-'+[guid]::NewGuid().ToString('N'))
+            $compiler=Join-Path $compilerDirectory 'tasks\net472\csc.exe'
+        }
+    }
+    if(-not(Test-Path -LiteralPath $compiler)){[IO.Compression.ZipFile]::ExtractToDirectory($package,$compilerDirectory)}
+}
 $build = Join-Path $CompilerCache 'embedded-resources'
 New-Item -ItemType Directory -Path $build -Force | Out-Null
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
@@ -63,5 +75,11 @@ $response = Join-Path $build 'compile.rsp'
 & $compiler ('@'+$response)
 if ($LASTEXITCODE -ne 0) { throw "Embedded Optimizer compilation failed ($LASTEXITCODE)." }
 Copy-Item -LiteralPath (Join-Path $source 'Newtonsoft.Json.dll') -Destination (Join-Path $OutputDirectory 'Newtonsoft.Json.dll') -Force
+$provenancePath=Join-Path $OutputDirectory 'provenance.json'
+$provenanceSource=Join-Path $PSScriptRoot 'vendor\optimizer\provenance.json'
+$provenance=Get-Content -LiteralPath $provenanceSource -Raw|ConvertFrom-Json
+$provenance.EmbeddedAssemblySha256=(Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash
+$provenance.AdaptedUtc=[datetime]::UtcNow.ToString('o')
+[IO.File]::WriteAllText($provenancePath,($provenance|ConvertTo-Json -Depth 12).Replace("`r`n","`n")+"`n",[Text.UTF8Encoding]::new($false))
 Get-Item -LiteralPath $output | Select-Object FullName,Length
 Get-FileHash -LiteralPath $output -Algorithm SHA256

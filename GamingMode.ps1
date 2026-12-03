@@ -9,7 +9,7 @@ $script:GamingStateDirectory=Join-Path $PSScriptRoot 'state'
 $script:GamingStatePath=Join-Path $script:GamingStateDirectory 'session.json'
 $script:GamingStatusControl=$null
 $script:GamingStatusCallback=$null
-foreach($module in @('OptionalApps.ps1','MediaStack.ps1','OptionalHelpers.ps1','SessionExtras.ps1','ThemeCatalog.ps1','Performance.ps1','TuningElevation.ps1','GameLibrary.ps1','AppProfiles.ps1','NvidiaProfiles.ps1','NetworkDiagnostics.ps1','FrameBenchmark.ps1','GameProcessTuning.ps1','MemoryTools.ps1','SettingsProfiles.ps1','OptimizerTools.ps1','WindowsGameSettings.ps1','EmbeddedOptimizer.ps1','MacInterface.ps1','ResponsiveUI.ps1','FramewellUpdateUI.ps1')) {
+foreach($module in @('OptionalApps.ps1','MediaStack.ps1','OptionalHelpers.ps1','SessionExtras.ps1','ThemeCatalog.ps1','Performance.ps1','TuningElevation.ps1','GameLibrary.ps1','AppProfiles.ps1','NvidiaProfiles.ps1','NetworkDiagnostics.ps1','FrameBenchmark.ps1','GameProcessTuning.ps1','MemoryTools.ps1','SettingsProfiles.ps1','OptimizerTools.ps1','WindowsGameSettings.ps1','EmbeddedOptimizer.ps1','MacInterface.ps1','ResponsiveUI.ps1','FramewellUpdateUI.ps1','SessionReview.ps1')) {
     . (Join-Path $PSScriptRoot $module)
 }
 
@@ -42,10 +42,12 @@ function Save-GamingState($State) {
     if(-not(Test-Path -LiteralPath $script:GamingStateDirectory)) {
         New-Item -ItemType Directory -Path $script:GamingStateDirectory -Force | Out-Null
     }
+    if(-not $State.PSObject.Properties['HistoryId']){$State|Add-Member -NotePropertyName HistoryId -NotePropertyValue ([guid]::NewGuid().ToString('N'))}
     $State.UpdatedUtc=[DateTime]::UtcNow.ToString('o')
     $temporary=Join-Path $script:GamingStateDirectory 'session.pending.json'
     $State | ConvertTo-Json -Depth 45 | Set-Content -LiteralPath $temporary -Encoding UTF8
     Move-Item -LiteralPath $temporary -Destination $script:GamingStatePath -Force
+    try{Write-FramewellHistory $State}catch{Write-Warning ('Session journal saved, but history could not be updated: '+$_.Exception.Message)}
 }
 function Write-GamingStatus([string]$Message) {
     if($script:GamingStatusCallback){& $script:GamingStatusCallback $Message;return}
@@ -65,6 +67,8 @@ function Get-GamingPreview {
     [pscustomobject]@{
         ProcessCount=@(Get-Process).Count
         Apps=@($selection.Apps)
+        Custom=@($selection.Custom)
+        Preferences=$preferences
         Media=$selection.Media
         Helpers=$selection.Helpers
         State=Read-GamingState
