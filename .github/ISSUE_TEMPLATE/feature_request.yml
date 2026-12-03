@@ -15,4 +15,3 @@ body:
       description: Include how to turn it off or restore prior settings where applicable.
     validations:
       required: true
-

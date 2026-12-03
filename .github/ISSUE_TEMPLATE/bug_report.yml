@@ -30,4 +30,3 @@ body:
     attributes:
       label: Redacted error or diagnostic details
       description: Inspect any exported report before sharing it.
-

@@ -40,4 +40,3 @@ jobs:
             dist/Framewell-*-source.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
-
