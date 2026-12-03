@@ -1,4 +1,24 @@
-# Read-only companion integration. Network work is dispatched off the WPF UI thread.
+# Companion integration. Status reads are dispatched off the WPF UI thread.
+function Get-FramewellRegisteredMediaWatchPath {
+    try{[string](Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\EzeusTech\MediaWatch' -Name 'InstallPath' -ErrorAction Stop)}catch{return $null}
+}
+function Set-FramewellCompanionRegistration {
+    param([string]$Root)
+    $key=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\EzeusTech\Framewell')
+    try{$key.SetValue('InstallPath',$Root,[Microsoft.Win32.RegistryValueKind]::String)}finally{$key.Dispose()}
+}
+function Register-FramewellCompanionLocation {
+    # Only called after the actual dashboard renders. Offscreen previews do not register.
+    if($env:FRAMEWELL_SKIP_REGISTRATION -eq '1'){return}
+    try{
+        if($script:GamingRoot -notmatch '^[A-Za-z]:[\\/]'){return}
+        $root=[IO.Path]::GetFullPath($script:GamingRoot)
+        if(-not(Test-Path -LiteralPath (Join-Path $root 'GamingMode.exe') -PathType Leaf) -or -not(Test-Path -LiteralPath (Join-Path $root 'GamingMode.ps1') -PathType Leaf)){return}
+        Set-FramewellCompanionRegistration $root
+    }catch{
+        # Companion discovery is optional; a locked registry must not prevent startup.
+    }
+}
 function Resolve-FramewellMediaWatchPath {
     param([string]$Path)
     if([string]::IsNullOrWhiteSpace($Path)){return $null}
@@ -16,6 +36,10 @@ function Get-FramewellMediaWatchPath {
             if($saved.Version -eq 1){$found=Resolve-FramewellMediaWatchPath ([string]$saved.MediaWatchPath);if($found){return $found}}
         }catch{}
     }
+    try{
+        $registered=Get-FramewellRegisteredMediaWatchPath
+        if($registered){$found=Resolve-FramewellMediaWatchPath (Join-Path $registered 'MediaWatch.exe');if($found){return $found}}
+    }catch{}
     $folders=@((Join-Path $env:LOCALAPPDATA 'MediaWatch'),(Join-Path $env:LOCALAPPDATA 'Programs\MediaWatch'))
     foreach($base in @($script:GamingRoot,(Split-Path -Parent $script:GamingRoot),(Split-Path -Parent (Split-Path -Parent $script:GamingRoot)))){
         if(-not $base){continue}

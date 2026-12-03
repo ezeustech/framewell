@@ -1445,6 +1445,7 @@ function Show-MacGamingPanel {
     $controls.OpenNvidia.Add_Click({try{$null=Open-GamingSetting -Name Nvidia}catch{Set-MacGamingStatus $ui $_.Exception.Message}}.GetNewClosure())
     Register-MacGamingV3Handlers $ui
     $window.Add_ContentRendered({
+        Register-FramewellCompanionLocation
         Set-MacGamingPage $ui 'Overview'
         & $ui.Actions.Refresh
         if($ui.Controls.AutomaticUpdates.IsChecked){Start-FramewellUpdateCheck $ui -Download -Automatic}
