@@ -1,5 +1,5 @@
 {
-  "Version": "3.3.0",
+  "Version": "3.4.0",
   "Files": [
     "GamingMode.exe",
     "GamingMode.ico",
@@ -68,6 +68,12 @@
     "UpdateHelper.cs",
     "Build-Updater.ps1",
     "FramewellWorkspace.ps1",
-    "SessionReview.ps1"
+    "SessionReview.ps1",
+    "BatteryMode.ps1",
+    "BatteryInterface.ps1",
+    "BatteryNative.cs",
+    "BatteryAgent.cs",
+    "Build-BatteryAgent.ps1",
+    "Framewell.BatteryAgent.exe"
   ]
 }

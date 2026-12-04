@@ -19,5 +19,6 @@ obj/
 GamingMode.exe
 Framewell.exe
 Framewell.Updater.exe
+Framewell.BatteryAgent.exe
 vendor/optimizer/GamingMode.Optimizer.dll
 vendor/optimizer/embedded-source.zip

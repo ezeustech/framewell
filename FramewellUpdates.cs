@@ -24,6 +24,11 @@ namespace Framewell {
  }
  public static class Updates {
   public const string Repository = "ezeustech/framewell";
+  // Framewell Laptop shares the repository but has its own release channel:
+  // tags end in -laptop and packages are named Framewell-Laptop-*.
+  public const string Channel = "laptop";
+  public static string PackageName(Version version) { return "Framewell-Laptop-"+version+"-win-x64.zip"; }
+  public static bool IsChannelTag(string tag) { return tag!=null && tag.EndsWith("-"+Channel,StringComparison.OrdinalIgnoreCase); }
   const long MaximumPackageBytes = 256L * 1024 * 1024;
   static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
   public static Version ParseVersion(string value) {
@@ -81,6 +86,19 @@ namespace Framewell {
    foreach(string name in new[]{"Framewell.exe.config","START HERE.txt"})
     if(!File.Exists(SafePath(stage,name)))throw new InvalidDataException("Incomplete portable launcher.");
   }
+  // Highest stable release on this edition's channel; mainline Framewell releases are ignored.
+  public static Dictionary<string,object> SelectChannelRelease(IEnumerable<Dictionary<string,object>> releases) {
+   Dictionary<string,object> best=null;Version bestVersion=null;
+   foreach(var release in releases??Enumerable.Empty<Dictionary<string,object>>()) {
+    object draft,pre,tagValue;
+    if(!release.TryGetValue("tag_name",out tagValue)||!IsChannelTag(tagValue as string))continue;
+    if((release.TryGetValue("draft",out draft)&&draft is bool&&(bool)draft)||(release.TryGetValue("prerelease",out pre)&&pre is bool&&(bool)pre))continue;
+    Version version;
+    try{version=ParseVersion((string)tagValue);}catch(InvalidDataException){continue;}
+    if(bestVersion==null||version>bestVersion){best=release;bestVersion=version;}
+   }
+   return best;
+  }
   public static UpdateJob Start(string runtimeRoot,string currentVersion,bool download) {
    var job=new UpdateJob();
    Task.Run(async delegate {
@@ -88,14 +106,16 @@ namespace Framewell {
      ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
      using(var client=new HttpClient()) {
       client.Timeout=TimeSpan.FromMinutes(5);client.DefaultRequestHeaders.UserAgent.ParseAdd("Framewell/"+ParseVersion(currentVersion));
-      using(var response=await client.GetAsync("https://api.github.com/repos/"+Repository+"/releases/latest").ConfigureAwait(false)) {
+      using(var response=await client.GetAsync("https://api.github.com/repos/"+Repository+"/releases?per_page=50").ConfigureAwait(false)) {
        if(response.StatusCode==HttpStatusCode.NotFound){job.Status="No newer stable release is available.";return;}
        response.EnsureSuccessStatusCode();
-       var release=Json.Deserialize<Dictionary<string,object>>(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+       var releases=Json.Deserialize<List<Dictionary<string,object>>>(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+       var release=SelectChannelRelease(releases);
+       if(release==null){job.Status="Framewell Laptop is up to date.";return;}
        string tag=(string)release["tag_name"];var version=ParseVersion(tag);
-       if((bool)release["draft"]||(bool)release["prerelease"]||version<=ParseVersion(currentVersion)){job.Status="Framewell is up to date.";return;}
-       if(!download){job.Status="Framewell "+version+" is available. Choose Download update.";return;}
-       string expectedName="Framewell-"+version+"-win-x64.zip";
+       if(version<=ParseVersion(currentVersion)){job.Status="Framewell Laptop is up to date.";return;}
+       if(!download){job.Status="Framewell Laptop "+version+" is available. Choose Download update.";return;}
+       string expectedName=PackageName(version);
        var assets=((IEnumerable)release["assets"]).Cast<Dictionary<string,object>>().ToArray();
        var asset=assets.SingleOrDefault(x=>(string)x["name"]==expectedName);
        if(asset==null) throw new InvalidDataException("The Windows release package is missing.");
@@ -126,7 +146,7 @@ namespace Framewell {
        var entries=new Dictionary<string,string>();foreach(string file in Directory.GetFiles(Path.Combine(stage,"app"),"*",SearchOption.AllDirectories))entries[file.Substring(Path.Combine(stage,"app").Length+1)]=Hash(file);
        var plan=new UpdatePlan { RuntimeRoot=Path.GetFullPath(runtimeRoot),StageRoot=stage,Version=version.ToString(),Files=entries,PackageHash=digest,Archive=archive };
        string planPath=Path.Combine(work,"plan.json");File.WriteAllText(planPath,Json.Serialize(plan),Encoding.UTF8);
-       job.PlanPath=planPath;job.Status="Framewell "+version+" is ready. It will install when you close the app.";
+       job.PlanPath=planPath;job.Status="Framewell Laptop "+version+" is ready. It will install when you close the app.";
       }
      }
     }catch(Exception error){job.Failed=true;job.Status="Update check failed: "+error.Message;}

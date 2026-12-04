@@ -1,7 +1,7 @@
-Framewell 3.3.0 (previously Gaming Mode)
+Framewell Laptop 3.4.0 (previously Gaming Mode)
 
 Portable use:
-  1. Download Framewell-3.3.0-win-x64.zip.
+  1. Download Framewell-Laptop-3.4.0-win-x64.zip.
   2. Extract the entire ZIP to a writable local folder.
   3. Double-click Framewell.exe and keep the app folder beside it.
 
@@ -10,8 +10,8 @@ Support files and documentation are under app. Personal data is under app/state.
 Existing flat Gaming Mode installations retain their original state location.
 
 Assets:
-  Framewell-3.3.0-win-x64.zip
-  Framewell-3.3.0-source.zip
+  Framewell-Laptop-3.4.0-win-x64.zip
+  Framewell-Laptop-3.4.0-source.zip
   SHA256SUMS.txt
 
 This is an unsigned early-stage Windows x64 release. Windows may show a publisher
@@ -48,3 +48,16 @@ UPDATES
 Automatic stable-release checks are enabled by default in Settings. Verified
 updates install when Framewell closes, preserving local profiles and settings.
 See docs/UPDATES.md for verification, manual updates and recovery.
+
+
+LAPTOP EDITION
+Framewell Laptop adds a Battery page and an optional battery agent that puts hidden
+background apps into Windows efficiency mode while unplugged and restores them when
+plugged in. It never changes refresh rate, brightness, power plans or G-Helper
+profiles. See README.md and docs/LIMITATIONS.md.
+
+Release checklist for the laptop channel:
+  - Tag as v<version>-laptop, for example v3.4.0-laptop.
+  - Attach Framewell-Laptop-<version>-win-x64.zip, the source ZIP and SHA256SUMS.txt.
+  - Turn OFF 'Set as the latest release' (gh release create ... --latest=false),
+    so desktop Framewell keeps finding its own latest release.

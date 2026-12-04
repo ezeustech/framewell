@@ -22,7 +22,7 @@ jobs:
       - name: Check state, updates, workspace, and background reads
         shell: powershell
         run: |
-          $tests = @('Test-Lifecycle.ps1', 'Test-Updater.ps1', 'Test-PortableLauncher.ps1', 'Test-ReadReliability.ps1', 'Test-ResponsiveUI.ps1', 'Test-Workspace.ps1', 'Test-WorkspaceProfiles.ps1', 'Test-MediaWatchIntegration.ps1', 'Test-ConsoleFree.ps1', 'Test-ReleaseReadiness.ps1')
+          $tests = @('Test-Lifecycle.ps1', 'Test-Updater.ps1', 'Test-PortableLauncher.ps1', 'Test-ReadReliability.ps1', 'Test-ResponsiveUI.ps1', 'Test-Workspace.ps1', 'Test-WorkspaceProfiles.ps1', 'Test-MediaWatchIntegration.ps1', 'Test-ConsoleFree.ps1', 'Test-ReleaseReadiness.ps1', 'Test-BatteryEngine.ps1', 'Test-BatteryMode.ps1', 'Test-BatteryInterface.ps1')
           foreach ($test in $tests) {
             & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File $test
             if ($LASTEXITCODE -ne 0) { throw "Failed: $test" }

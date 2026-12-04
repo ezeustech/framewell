@@ -12,8 +12,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Framewell")]
 [assembly: AssemblyProduct("Framewell")]
 [assembly: AssemblyDescription("Gaming sessions, app profiles, and PC performance tools")]
-[assembly: AssemblyVersion("3.3.0.0")]
-[assembly: AssemblyFileVersion("3.3.0.0")]
+[assembly: AssemblyVersion("3.4.0.0")]
+[assembly: AssemblyFileVersion("3.4.0.0")]
 
 /// <summary>Pure package/argument rules shared with isolated publication checks.</summary>
 public static class PortableLayout
@@ -23,7 +23,7 @@ public static class PortableLayout
         if (arguments == null || arguments.Length == 0) return "Panel";
         if (arguments.Length != 1)
             throw new ArgumentException("Open Framewell.exe directly, or pass one supported action.");
-        foreach (string action in new[] { "Panel", "Enter", "Restore", "Media", "WindowsTools", "Performance", "Games" })
+        foreach (string action in new[] { "Panel", "Enter", "Restore", "Media", "WindowsTools", "Performance", "Games", "Battery" })
             if (string.Equals(arguments[0], action, StringComparison.OrdinalIgnoreCase)) return action;
         throw new ArgumentException("That startup action is not supported. Open Framewell.exe directly to use the dashboard.");
     }
@@ -51,6 +51,7 @@ public static class PortableLayout
             "DisplayWorker.ps1", "EmbeddedOptimizer.ps1", "MacInterface.ps1",
             "ResponsiveUI.ps1", "FramewellUpdateUI.ps1", "Framewell.Updater.exe",
             "FramewellWorkspace.ps1", "FramewellMediaWatch.ps1", "SessionReview.ps1",
+            "BatteryMode.ps1", "BatteryInterface.ps1", "BatteryNative.cs", "Framewell.BatteryAgent.exe",
             "vendor\\optimizer\\GamingMode.Optimizer.dll", "vendor\\optimizer\\Newtonsoft.Json.dll",
             "vendor\\optimizer\\features.json"
         };
