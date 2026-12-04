@@ -5,11 +5,11 @@
 A configurable Windows dashboard for gaming sessions, app profiles, performance experiments, and system tools.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.3.0-087CFA?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.4.0%20laptop-087CFA?style=flat-square)
 ![License](https://img.shields.io/badge/license-GPL--3.0-65B890?style=flat-square)
 ![Development](https://img.shields.io/badge/development-AI--assisted-9678D3?style=flat-square)
 
-**[Download for Windows](https://github.com/ezeustech/framewell/releases/download/v3.3.0/Framewell-3.3.0-win-x64.zip)** · [Get started](#get-started) · [Features](#features) · [Media Watch companion](https://github.com/ezeustech/media-watch) · [AI transparency](AI_TRANSPARENCY.md) · [Technical guide](docs/ARCHITECTURE.md)
+**[Download Framewell Laptop](https://github.com/ezeustech/framewell/releases/download/v3.4.0-laptop/Framewell-Laptop-3.4.0-win-x64.zip)** · [Battery mode](#framewell-laptop-battery-mode) · [Get started](#get-started) · [Features](#features) · [Media Watch companion](https://github.com/ezeustech/media-watch) · [AI transparency](AI_TRANSPARENCY.md) · [Technical guide](docs/ARCHITECTURE.md)
 
 </div>
 
@@ -20,6 +20,24 @@ Framewell brings session controls and Windows tools into one desktop app. Choose
 **Optimizer runs directly inside the app.** Its Windows tools run in the same process, with embedded navigation and native dialogs. NVIDIA Control Panel remains available as an external vendor tool.
 
 This is an **unsigned, early-stage project**. It has been developed and tested on one Windows 11 PC with isolated regression tests; broad hardware and game compatibility has not been established. There are no promised FPS gains or universal “best settings.”
+
+## Framewell Laptop: battery mode
+
+This branch is the laptop edition. It adds a **Battery** page and an automatic battery mode that saves power by slowing work you can't see, not by changing how the laptop looks.
+
+**What it does while you are unplugged**
+
+- Hidden background apps run in Windows efficiency mode (EcoQoS), and their high-resolution timer requests are ignored, so they stop waking the processor.
+- The app you are using, apps with a visible window, apps playing or recording audio, and their helper processes keep full speed. Switching to an app releases it instantly.
+- The Windows shell, input, accessibility and security processes, G-Helper, Armoury Crate, WacOS, PowerToys and Framewell are never slowed down. You can add your own "Always full speed" apps.
+- Optional: lowest priority for hidden apps (**Maximum savings**), and **Turn HDR off on battery**, since HDR raises desktop power use on OLED panels.
+- Optional **appearance guard**: stops Windows Energy Saver from switching itself on and lowering brightness or turning off transparency.
+
+**What it never changes:** refresh rate, brightness, Windows power plans, G-Helper power and GPU profiles, transparency and animations. Keep using G-Helper for performance modes; Framewell works alongside it.
+
+Everything is put back when you plug in, turn battery mode off, or the agent closes. If the agent stops unexpectedly, it restores what it changed the next time it starts. A small native agent (`Framewell.BatteryAgent.exe`) starts with Windows, runs without administrator rights, and stays idle while plugged in. The Battery page also shows charge, live power draw, time left, battery health, which apps are using the most energy, and whether the dedicated GPU is awake.
+
+Framewell Laptop updates come from its own release channel (`v*-laptop` tags), so it never replaces itself with the desktop edition.
 
 ## Your workspace
 
@@ -65,7 +83,7 @@ The dashboard refreshes on demand. It installs no permanent background service. 
 
 ## Get started
 
-1. **[Download Framewell for Windows](https://github.com/ezeustech/framewell/releases/download/v3.3.0/Framewell-3.3.0-win-x64.zip).** Choose the `win-x64.zip` release asset.
+1. **[Download Framewell Laptop for Windows](https://github.com/ezeustech/framewell/releases/download/v3.4.0-laptop/Framewell-Laptop-3.4.0-win-x64.zip).** Choose the `win-x64.zip` release asset.
 2. **Extract the entire ZIP** to a writable local folder, such as a folder in Documents. Use Windows **Extract All** rather than opening the EXE inside the ZIP.
 3. **Double-click `Framewell.exe`.** Keep the `app` folder beside it.
 

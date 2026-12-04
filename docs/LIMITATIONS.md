@@ -22,6 +22,16 @@ The embedded Optimizer controls retain upstream OS-specific behavior. Available 
 
 The built-in refresh picker currently targets the primary display at its current resolution and color depth. It previews only modes Windows enumerates and requires confirmation. GPU-scheduling controls save a preference; effective support depends on the installed GPU/driver and a Windows restart.
 
+## Battery mode (Framewell Laptop)
+
+Battery savings depend on what runs in the background. A laptop whose power draw is dominated by the display (brightness, HDR, refresh rate) gains less, because battery mode deliberately leaves those alone. Energy impact shows processor and graphics activity only; display, Wi-Fi and storage power are not attributed to apps.
+
+Efficiency mode is a Windows scheduling hint (EcoQoS). Its effect depends on the processor and Windows version. Processes that set their own power-throttling policy, elevated processes, and other users' processes are left alone, because the agent runs without administrator rights. Windows components under `%WINDIR%` are never changed.
+
+A hidden app that must react instantly (hotkeys, macros, game overlays) can feel slower on battery. Add it under "Always full speed". Apps with a visible window, audio, or focus are released immediately.
+
+HDR off on battery applies only to the built-in display and only when HDR is supported and on. The appearance guard changes two on-battery values of the active Windows power plan (Energy Saver threshold and brightness); if you switch plans, the other plan is not modified. The agent's start, status and stop have been checked on one ASUS laptop with AMD and NVIDIA graphics. Throttling, release, restore and recovery rules are covered by tests against a simulated system; long real-world battery runs have not been measured yet.
+
 ## Distribution
 
 Framewell 3.1.1-rc1 is unsigned and has been checked on one Windows 11 PC. Windows 10, high-DPI layouts, non-NVIDIA systems, CPUs with more than 64 logical processors, administrator transitions, and anti-cheat interactions need broader real-world validation. Source and isolated test results provide evidence, not an independent audit or certification.

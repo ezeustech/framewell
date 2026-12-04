@@ -8,6 +8,7 @@ Framewell (previously Gaming Mode) was developed with substantial assistance fro
 - Refactoring, troubleshooting, code review, and development of automated and mocked tests.
 - Release packaging, technical explanations, and repository documentation.
 - Original color palette definitions and interface layout. No AI-generated character art is included.
+- Framewell Laptop 3.4.0 (battery page, battery agent, update channel, tests and documentation) was written with substantial assistance from Anthropic's Claude (Claude Code), directed by the project owner.
 
 The Windows tools reuse and modify **Optimizer 17.0**, created by hellzerg and contributors. That work is credited separately and its GPL source is included. Microsoft APIs and NVIDIA interface references also underpin parts of the app; see the third-party notices.
 

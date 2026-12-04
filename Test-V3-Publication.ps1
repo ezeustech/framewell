@@ -6,8 +6,8 @@ if(-not $DistributionDirectory){$DistributionDirectory=Join-Path $root 'dist'}
 $manifest=Get-Content -LiteralPath (Join-Path $root 'runtime-files.json') -Raw|ConvertFrom-Json
 $version=[string]$manifest.Version
 if($version -notmatch '^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$'){throw 'The runtime manifest must specify a valid release version.'}
-$runtimeName='Framewell-'+$version+'-win-x64.zip'
-$sourceName='Framewell-'+$version+'-source.zip'
+$runtimeName='Framewell-Laptop-'+$version+'-win-x64.zip'
+$sourceName='Framewell-Laptop-'+$version+'-source.zip'
 $distribution=[IO.Path]::GetFullPath($DistributionDirectory)
 $fixture=Join-Path $root ('test-results\publication-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($fixture)
@@ -36,7 +36,7 @@ Assert-Package ([Reflection.AssemblyName]::GetAssemblyName($portableExecutable).
 [void][Reflection.Assembly]::LoadFrom($portableExecutable)
 Assert-Package ([PortableLayout]::ResolvePayloadPath($runtime) -eq (Join-Path $payload 'GamingMode.exe')) 'Portable bootstrap resolves only the fixed app payload'
 Assert-Package ([PortableLayout]::NormalizeAction([string[]]@()) -eq 'Panel') 'Double-clicking the portable entry point selects the dashboard'
-foreach($actionName in @('Panel','Enter','Restore','Media','WindowsTools','Performance','Games')){
+foreach($actionName in @('Panel','Enter','Restore','Media','WindowsTools','Performance','Games','Battery')){
     Assert-Package ([PortableLayout]::NormalizeAction([string[]]@($actionName.ToLowerInvariant())) -eq $actionName) ('Portable action is explicitly supported: '+$actionName)
 }
 $invalidActionRejected=$false;try{[void][PortableLayout]::NormalizeAction([string[]]@('Panel','arbitrary.exe'))}catch{$invalidActionRejected=$true}
@@ -176,7 +176,7 @@ try{
     $provenance=Get-Content -LiteralPath (Join-Path $Root 'vendor\optimizer\provenance.json') -Raw|ConvertFrom-Json
     if($ui.OptimizerCatalog.Count -ne [int]$provenance.CatalogEntries){throw 'Integrated Windows tools catalog is incomplete.'}
     if($ui.Controls.AppearanceTheme.Items.Count -ne @(Get-GamingThemes).Count){throw 'Theme catalog is incomplete.'}
-    foreach($name in @('NavWindowsTools','WindowsToolsSection','WindowsToolsArea','WindowsSettingsApply','WindowsDisplayPreview','WindowsGpuApply')){if(-not $ui.Controls.ContainsKey($name)){throw ('Integrated UI control is missing: '+$name)}}
+    foreach($name in @('NavWindowsTools','WindowsToolsSection','WindowsToolsArea','WindowsSettingsApply','WindowsDisplayPreview','WindowsGpuApply','NavBattery','PageBattery','BatteryAutomatic')){if(-not $ui.Controls.ContainsKey($name)){throw ('Integrated UI control is missing: '+$name)}}
     if($ui.EmbeddedOptimizerView -or ('Optimizer.EmbeddedHost' -as [type])){throw 'Dashboard reads eagerly initialized Windows tools.'}
     if($ui.Window.AllowsTransparency){throw 'WPF window cannot host native Windows tools while layered.'}
     $memoryRuntime=Get-GamingMemoryRuntime
@@ -187,6 +187,8 @@ try{
 Initialize-GamingEmbeddedOptimizer
 if(@(Get-GamingEmbeddedOptimizerSections).Count -lt 16){throw 'Embedded DLL is missing required tool sections.'}
 if(Test-Path -LiteralPath (Join-Path $Root 'state\optimizer')){throw 'Static embedded metadata created component state.'}
+if(@(Get-ChildItem -LiteralPath (Join-Path $Root 'state') -Filter 'battery-*' -ErrorAction SilentlyContinue).Count -ne 0){throw 'Opening the dashboard created battery mode state.'}
+if((Get-FramewellBatteryPolicy).Automatic){throw 'Battery mode must start off on a clean install.'}
 'CLEAN_INSTALL_PASS'
 '@
 $probeContent|Set-Content -LiteralPath $probe -Encoding UTF8

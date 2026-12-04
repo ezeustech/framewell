@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.4.0 — Framewell Laptop
+
+Laptop edition, maintained on the `laptop` branch. Everything in 3.3.0 is unchanged.
+
+- Adds a **Battery** page in the same style as the rest of the app. It shows charge, live power draw, time left, battery health, an energy-impact sample of the busiest apps (processor and graphics), and which GPU is powered.
+- Adds **automatic battery mode**. A small native agent (`Framewell.BatteryAgent.exe`, no PowerShell) starts at sign-in. While the laptop is unplugged, it puts hidden background apps into Windows efficiency mode (EcoQoS) and ignores their high-resolution timer requests. The foreground app, apps with a visible window, apps playing or recording audio, and their helper processes keep full speed, with a short grace period after you switch away. The shell, input, accessibility, security, G-Helper, Armoury Crate, WacOS, PowerToys and Framewell are never slowed down. You can add your own exclusions.
+- Restores everything when you plug in, turn battery mode off, or the agent exits. A crash-safe journal restores leftovers at the next start, and a later priority change you made yourself is kept.
+- Optional **Maximum savings** (lowest priority for hidden apps) and **HDR off on battery**. HDR off is opt-in and only turns HDR back on if it is still off on the same display.
+- Optional **appearance guard**: stops Windows Energy Saver from turning itself on and dimming the screen or removing transparency. Original values are recorded and restored only if you haven't changed them since.
+- Never changes refresh rate, brightness, power plans, G-Helper profiles or GPU modes, transparency or animations.
+- Updates come from the Framewell Laptop release channel (`v*-laptop` tags, `Framewell-Laptop-*` packages). The agent is stopped before an update replaces its files.
+- Adds isolated engine, policy and interface tests (`Test-BatteryEngine.ps1`, `Test-BatteryMode.ps1`, `Test-BatteryInterface.ps1`). They use a fake system and do not change live processes, power settings or displays.
+
 ## 3.3.0
 
 - Adds searchable previews for all 33 palettes, compact/comfortable spacing, and six configurable overview widgets. Workspace layout is included in supported settings profiles.

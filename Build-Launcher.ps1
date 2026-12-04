@@ -23,8 +23,10 @@ try{
     $sources+=@((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'NvidiaDrs.cs') -Raw))
     $sources+=@((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'GamingSystemNative.cs') -Raw))
     $sources+=@((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'WindowsDisplayNative.cs') -Raw))
+    $sources+=@((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BatteryNative.cs') -Raw))
     $build=$provider.CompileAssemblyFromSource($parameters,[string[]]$sources)
     if($build.Errors.HasErrors){throw (($build.Errors | ForEach-Object ToString) -join "`n")}
 }finally{$provider.Dispose()}
 & (Join-Path $PSScriptRoot 'Build-PortableLauncher.ps1')
 & (Join-Path $PSScriptRoot 'Build-Updater.ps1')
+& (Join-Path $PSScriptRoot 'Build-BatteryAgent.ps1')

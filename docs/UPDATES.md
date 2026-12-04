@@ -8,6 +8,12 @@ Only application files are replaced. The updater rejects package entries targeti
 
 The updater contacts GitHub's release API and download infrastructure. It sends a Framewell version user-agent, not personal profiles or system inventories. Network failures leave the installed version in place. Disabling automatic updates prevents an automatically staged update from being installed when the app closes; an in-flight download may finish staging locally.
 
+## Framewell Laptop channel
+
+The laptop edition reads the 50 most recent releases and installs only the newest stable release whose tag ends in `-laptop` (for example `v3.4.0-laptop`) with a `Framewell-Laptop-<version>-win-x64.zip` asset. Desktop releases are ignored, so the laptop edition never downgrades to an edition without battery mode. Before installing, Framewell stops the battery agent, which restores every change it made. The agent starts again at sign-in or when Framewell next opens.
+
+Maintainers: publish laptop releases with **Set as the latest release** turned off (`make_latest=false`, or `gh release create ... --latest=false`). The desktop edition asks GitHub for the latest release, so a laptop release marked latest would hide desktop updates.
+
 ## Verification and recovery
 
 The download digest comes from GitHub release metadata or the release's `SHA256SUMS.txt`. HTTPS and those hashes detect corrupted or mismatched downloads; the binaries are not Authenticode-signed, and this does not protect against a compromised maintainer account or GitHub release.

@@ -12,7 +12,7 @@ $runtime=Join-Path $staging 'runtime';$source=Join-Path $staging 'source'
 $payload=Join-Path $runtime 'app'
 [void][IO.Directory]::CreateDirectory($payload)
 $files=@($manifest.Files)
-$sourceFiles=@($files|Where-Object {$_ -notin @('GamingMode.exe','Framewell.Updater.exe','vendor\optimizer\GamingMode.Optimizer.dll','vendor\optimizer\embedded-source.zip')})+@('Launcher.cs','Build-Launcher.ps1','Build-EmbeddedOptimizer.ps1','Build-Icon.ps1','Install-GamingMode.ps1','Build-Release.ps1','.gitignore','PortableLauncher.cs','Build-PortableLauncher.ps1','Build-Previews.ps1','Framewell.exe.config','START HERE.txt')
+$sourceFiles=@($files|Where-Object {$_ -notin @('GamingMode.exe','Framewell.Updater.exe','Framewell.BatteryAgent.exe','vendor\optimizer\GamingMode.Optimizer.dll','vendor\optimizer\embedded-source.zip')})+@('Launcher.cs','Build-Launcher.ps1','Build-EmbeddedOptimizer.ps1','Build-Icon.ps1','Install-GamingMode.ps1','Build-Release.ps1','.gitignore','PortableLauncher.cs','Build-PortableLauncher.ps1','Build-Previews.ps1','Framewell.exe.config','START HERE.txt')
 $runtimeFiles=@($files)+@('Install-GamingMode.ps1')
 $sourceFiles+=@(Get-ChildItem -LiteralPath $root -Filter 'Test-*.ps1' -File|ForEach-Object Name)
 $sourceFiles+=@(Get-ChildItem -LiteralPath (Join-Path $root 'test-results') -Filter '*tests.ps1' -File|ForEach-Object{'test-results\'+$_.Name})
@@ -43,8 +43,8 @@ foreach($tree in @($runtime,$source)){
     $private=@(Get-ChildItem -LiteralPath $tree -Recurse -File|Where-Object{$_.FullName -match '[\\/](?:state|backups)[\\/]' -or $_.Name -match '(?i)(session\.json|launcher-errors|installation\.json|verification|results\.json)$'})
     if($private.Count){throw 'Private development data reached staging.'}
 }
-$runtimeArchive=Join-Path $output ('Framewell-'+$version+'-win-x64.zip')
-$sourceArchive=Join-Path $output ('Framewell-'+$version+'-source.zip')
+$runtimeArchive=Join-Path $output ('Framewell-Laptop-'+$version+'-win-x64.zip')
+$sourceArchive=Join-Path $output ('Framewell-Laptop-'+$version+'-source.zip')
 Compress-Archive -Path (Join-Path $runtime '*') -DestinationPath $runtimeArchive -Force
 Compress-Archive -Path (Join-Path $source '*') -DestinationPath $sourceArchive -Force
 $hashes=@($runtimeArchive,$sourceArchive)|ForEach-Object{(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($_)}

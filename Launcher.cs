@@ -13,8 +13,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("Framewell")]
 [assembly: AssemblyProduct("Framewell")]
 [assembly: AssemblyDescription("Per-game presets and reversible application profiles")]
-[assembly: AssemblyVersion("3.3.0.0")]
-[assembly: AssemblyFileVersion("3.3.0.0")]
+[assembly: AssemblyVersion("3.4.0.0")]
+[assembly: AssemblyFileVersion("3.4.0.0")]
 
 internal static class GamingModeLauncher
 {
@@ -38,7 +38,7 @@ internal static class GamingModeLauncher
     {
         string root = AppDomain.CurrentDomain.BaseDirectory;
         string action = arguments.Length > 0 ? arguments[0] : "Panel";
-        if (action != "Panel" && action != "Enter" && action != "Restore" && action != "Media" && action != "WindowsTools" && action != "Performance" && action != "Games")
+        if (action != "Panel" && action != "Enter" && action != "Restore" && action != "Media" && action != "WindowsTools" && action != "Performance" && action != "Games" && action != "Battery")
             action = "Panel";
         Mutex panelMutex=null;
         bool panelOwned=false;
@@ -61,7 +61,7 @@ internal static class GamingModeLauncher
                     }
                 }}catch(ArgumentException) { }
             }
-            if(action == "Panel" || action == "WindowsTools" || action == "Performance" || action == "Games") {
+            if(action == "Panel" || action == "WindowsTools" || action == "Performance" || action == "Games" || action == "Battery") {
                 string key;
                 using(SHA256 hash=SHA256.Create()) key=BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(root.ToLowerInvariant()))).Replace("-","");
                 panelMutex=new Mutex(false,"Local\\GamingModePanel-"+key);

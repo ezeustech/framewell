@@ -1,9 +1,9 @@
 ﻿function Add-FramewellUpdateControls {
     param($UI)
     $card=New-MacCard $UI 'Framewell updates'
-    [void]$card.Panel.Children.Add((New-MacText $UI 'Version 3.3.0' 13 -Secondary))
+    [void]$card.Panel.Children.Add((New-MacText $UI 'Version 3.4.0 · Laptop edition' 13 -Secondary))
     [void]$card.Panel.Children.Add((New-MacToggle $UI 'AutomaticUpdates' 'Automatic updates' 'Checks for stable releases in the background. Verified updates install after you close Framewell. Profiles and settings are preserved.'))
-    $status=New-MacText $UI 'Updates come from the official Framewell GitHub releases.' 12 -Secondary
+    $status=New-MacText $UI 'Updates come from the official Framewell Laptop releases on GitHub.' 12 -Secondary
     $status.Margin='0,6,0,12';$null=Register-MacControl $UI 'UpdateStatus' $status;[void]$card.Panel.Children.Add($status)
     $buttons=New-Object Windows.Controls.WrapPanel
     [void]$buttons.Children.Add((New-MacButton $UI 'CheckUpdates' 'Check for updates'))
@@ -35,6 +35,9 @@
     $UI.Window.Add_Closed({
         $UI.UpdateTimer.Stop()
         if($UI.UpdatePlan){
+            # The battery agent runs from the install folder; stop it (restoring its changes) so its files can be replaced.
+            # Framewell restarts it the next time it opens, and it also starts again at sign-in.
+            if(Get-Command Stop-FramewellBatteryAgent -ErrorAction SilentlyContinue){try{$null=Stop-FramewellBatteryAgent}catch{}}
             try{$process=Get-Process -Id $PID;[Framewell.Updates]::InstallAfterExit($UI.UpdatePlan,$PID,$process.StartTime.ToUniversalTime().Ticks)}
             catch{[Windows.MessageBox]::Show('The update could not start. Your current installation is unchanged. '+$_.Exception.Message,'Framewell update')|Out-Null}
         }
@@ -46,7 +49,7 @@ function Start-FramewellUpdateCheck {
     if($UI.UpdateJob -and -not $UI.UpdateJob.Complete){return}
     if(-not ('Framewell.Updates' -as [type])){$UI.Controls.UpdateStatus.Text='Open Framewell.exe to use automatic updates.';return}
     $UI.UpdateManualDownload=([bool]$Download -and -not $Automatic)
-    $UI.UpdateJob=[Framewell.Updates]::Start($script:GamingRoot,'3.3.0',[bool]$Download)
+    $UI.UpdateJob=[Framewell.Updates]::Start($script:GamingRoot,'3.4.0',[bool]$Download)
     $UI.Controls.CheckUpdates.IsEnabled=$false;$UI.Controls.DownloadUpdate.IsEnabled=$false
     $UI.UpdateTimer.Start()
 }

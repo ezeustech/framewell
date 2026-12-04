@@ -136,8 +136,8 @@ function Format-MacGamingNumber {
 }
 
 function Set-MacGamingPage {
-    param($UI, [ValidateSet('Overview','Games','Profiles','Performance','Network','Tools','WindowsTools','Settings')][string]$Page)
-    foreach ($name in @('Overview','Games','Profiles','Performance','Network','Tools','WindowsTools','Settings')) {
+    param($UI, [ValidateSet('Overview','Games','Profiles','Performance','Battery','Network','Tools','WindowsTools','Settings')][string]$Page)
+    foreach ($name in @('Overview','Games','Profiles','Performance','Battery','Network','Tools','WindowsTools','Settings')) {
         if (-not $UI.Controls.ContainsKey(('Page'+$name))) { continue }
         $UI.Controls[('Page' + $name)].Visibility = if ($name -eq $Page) { 'Visible' } else { 'Collapsed' }
         $UI.Controls[('Nav' + $name)].Background = if ($name -eq $Page) { $UI.Window.Resources['MacBrushDDE8F7'] } else { [System.Windows.Media.Brushes]::Transparent }
@@ -1291,6 +1291,7 @@ function Show-MacGamingPanel {
     Add-FramewellMediaWatchControls $ui
     Add-FramewellWorkspaceControls $ui
     Add-FramewellReviewControls $ui
+    if(Get-Command Add-FramewellBatteryControls -ErrorAction SilentlyContinue){Add-FramewellBatteryControls $ui}
     $initialPreferences = Get-GamingPreferences
     Apply-MacGamingTheme $ui ([string]$initialPreferences.Theme)
     $previousStatusCallback = $script:GamingStatusCallback
@@ -1452,6 +1453,7 @@ function Show-MacGamingPanel {
         if ($InitialAction -in @('Enter','Restore','Media')) { & $ui.Actions[$InitialAction] }
         elseif($InitialAction -eq 'WindowsTools'){Show-MacGamingWindowsTools $ui}
         elseif($InitialAction -eq 'Games'){Set-MacGamingPage $ui 'Games';& $ui.Actions.LoadGames}
+        elseif($InitialAction -eq 'Battery' -and $ui.BatteryBuilt){Show-FramewellBatteryPage $ui}
         elseif($InitialAction -eq 'Performance'){Set-MacGamingPage $ui 'Performance';try{Request-FramewellWindowsSettings $ui}catch{Set-MacGamingStatus $ui $_.Exception.Message}}
     }.GetNewClosure())
     if($CreateOnly){$script:GamingStatusCallback=$previousStatusCallback;return $ui}
